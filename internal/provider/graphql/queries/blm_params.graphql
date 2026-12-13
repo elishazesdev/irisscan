@@ -1,0 +1,25 @@
+query GetBlmParams($limit: Int!, $after: String) {
+  blmParamss(
+    limit: $limit
+    after: $after
+  ) {
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    items {
+      slope
+      intercept
+      blm {
+        address
+      }
+      token {
+        address
+        symbol
+        decimals
+        priceUsd
+      }
+    }
+  }
+}

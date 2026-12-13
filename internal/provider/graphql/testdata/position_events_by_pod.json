@@ -1,0 +1,32 @@
+{
+  "data": {
+    "positionEvents": {
+      "totalCount": 1,
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": "eyJqc29uIjp7ImJsb2NrTnVtYmVyIjoiMjY0NTUxMTYiLCJjaGFpbklkIjoxLCJwb2QiOiIweDcxNmMxZDMzNTc3ZjI3NDQzMTVhZWUzZjI2YTQ3NTRlM2QzZDQzZjciLCJsb2dJbmRleCI6NDE2fSwibWV0YSI6eyJ2YWx1ZXMiOnsiYmxvY2tOdW1iZXIiOlsiYmlnaW50Il19LCJ2IjoxfX0="
+      },
+      "items": [
+        {
+          "chainId": 1,
+          "pod": "0x716c1d33577f2744315aee3f26a4754e3d3d43f7",
+          "kind": "Take",
+          "blockNumber": "26455116",
+          "logIndex": 416,
+          "timestamp": "1795163339",
+          "collateral": "28305",
+          "debt": "3850000",
+          "bond": "28918",
+          "collateralIndex": "1000204722971063520708158999",
+          "debtIndex": "1260234703080154014128805884",
+          "fixedLeg": "0",
+          "floatingLeg": "0",
+          "surplus": "0",
+          "lastUpdate": "1795163339",
+          "venueId": 0,
+          "data": "0x"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "data": {
+    "positions": {
+      "totalCount": 1,
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": "eyJqc29uIjp7ImNoYWluSWQiOjEsInBvZCI6IjB4NGQ2OWFjYzBkNmQ3YTU0YmVkNjlmZDgxZTJlOWIzZTEzY2Q1ZDcwMSJ9fQ=="
+      },
+      "items": [
+        {
+          "pod": "0x4d69acc0d6d7a54bed69fd81e2e9b3e13cd5d701",
+          "collateral": "14061",
+          "debt": "4120000",
+          "bond": "12930",
+          "bondRequirement": "12930",
+          "fixedLeg": "14",
+          "floatingLeg": "26",
+          "surplus": "0",
+          "venueId": 1,
+          "lastUpdate": "1794313271"
+        }
+      ]
+    }
+  }
+}

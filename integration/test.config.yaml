@@ -1,0 +1,90 @@
+network:
+  name: ethereum-mainnet
+  chain_id: 1
+  start_block: 26348673
+  request_timeout: 30s
+  rpc_cooldown: 30s
+
+  rpc_urls:
+    - http://127.0.0.1:8545
+
+fork:
+  url: ${RPC_URL}
+  block: 26398700
+
+graphql:
+  endpoint: http://127.0.0.1:0/graphql
+  requests_per_second: 1000
+  burst: 1000
+  max_retries: 0
+  timeout: 30s
+
+contracts:
+  iris_core: "0x77310475712D7a127D694B3e9D186d9f4a423bd9"
+  pod_impl: "0x31737b24DfE3eb77ee12a6eA764980dE36E03811"
+  blm: "0xB0ffB27D9D7f160d588c669329F807e58aDd4eeF"
+  whitelist_blm: "0xA5eaa1F8124bf8BD66e9E08FfB757B9bf936581a"
+  timelock: "0x75E7B524FCb597946E60e90A569a443D502a638c"
+  bundler3: "0x0Da86735035c5ffC94E87D4ECFfbd49cE5952924"
+  general_adapter: "0x51a068Af81de4cd7D34D99a43ce7FBCfcEF7C49F"
+  multicall3: "0xcA11bde05977b3631167028862bE2a173976CA11"
+
+venues:
+  - id: 0
+    name: aave_v3
+    version: v3
+    adapter: "0xe6bb75633eeb251c44569fc8cad3916f5F2cEC2A"
+    market: "0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2"
+  - id: 1
+    name: morpho_blue
+    version: v1
+    adapter: "0xD64667D3162c49149cF455780d1e002664232F67"
+    market: "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb"
+  - id: 2
+    name: sparklend
+    version: v1
+    adapter: "0xc3B4fA92abE5522B2cf28Ce2a0a3B388626f9cfD"
+    market: "0xC13e21B648A5Ee794902342038FF3aDAB66BE987"
+
+tokens:
+  - address: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2"
+    symbol: "WETH"
+    decimals: 18
+  - address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+    symbol: "USDC"
+    decimals: 6
+  - address: "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599"
+    symbol: "WBTC"
+    decimals: 8
+  - address: "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0"
+    symbol: "wstETH"
+    decimals: 18
+  - address: "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf"
+    symbol: "cbBTC"
+    decimals: 8
+
+indexer:
+  chunk_size: 10000
+  confirmations: 12
+  end_block: 26398673
+  poll_interval: 6s
+  health_interval: 0s # should be disabled
+  health_snapshot_interval: 60s
+  multicall_batch_size: 20
+  max_bond_health_factor: 1.05
+  pod_health_retention_days: 7
+  health_retention_interval: 1h
+
+api:
+  server_name: "irisscan"
+  secret_key: "test-only"
+  enabled: false
+  address: "127.0.0.1:0"
+
+postgres:
+  host: 127.0.0.1
+  port: 5432
+  user: iris_test
+  password: ${POSTGRES_PASSWORD}
+  database: iris_db
+  ssl_mode: disable

@@ -1,0 +1,8 @@
+{{define "rail"}}
+<div class="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-neutral-800 bg-neutral-900 px-6 py-2 text-xs">
+  {{/* data-flash: app.js keeps the pulse only on values that really changed. */}}
+  <span class="live-dot" data-live hidden title="stream"></span>
+  <span class="text-neutral-400">HEAD: <span class="tabular text-white{{if .Rail.Live}} flash{{end}}" data-flash="head">{{.Rail.Head}}</span></span>
+  <span class="text-neutral-400">IDLE: <span class="tabular{{if .Rail.Live}} flash{{end}}" data-flash="idle">{{.Rail.Idle}}</span> BLK SINCE LAST EVENT <span class="text-neutral-400">{{.Rail.IdleBar}}</span></span>
+</div>
+{{end}}

@@ -1,0 +1,481 @@
+{
+ "chainId": 1,
+ "eventCount": 117,
+ "eventKinds": {
+  "Accrue": 32,
+  "Claimable": 27,
+  "Escape": 5,
+  "Liquidate": 4,
+  "Rebase": 6,
+  "Refinance": 4,
+  "Repay": 5,
+  "SupplyBond": 1,
+  "SupplyCollateral": 7,
+  "Take": 20,
+  "WithdrawBond": 3,
+  "WithdrawCollateral": 3
+ },
+ "headBlock": 26595099,
+ "ledgerPhase": "after-v6",
+ "podCount": 20,
+ "pods": [
+  {
+   "bond": "51352",
+   "bondRequirement": "0",
+   "collateral": "0",
+   "collateralToken": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+   "debt": "0",
+   "debtToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "fixedLeg": "0",
+   "lastUpdate": 1794901619,
+   "maturity": 1796957195,
+   "overduePeriod": 86400,
+   "pod": "0x09d8f45683690e2078fc374bf50823b809396055",
+   "status": "active",
+   "surplus": "0"
+  },
+  {
+   "bond": "3855700",
+   "bondRequirement": "0",
+   "collateral": "504655500000000000",
+   "collateralToken": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "debt": "500000000",
+   "debtToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "fixedLeg": "0",
+   "lastUpdate": 1794964211,
+   "maturity": 1802157563,
+   "overduePeriod": 86400,
+   "pod": "0x1cbb98f550efe777dc86695f7e6373bdaa6e82ee",
+   "status": "active",
+   "surplus": "0"
+  },
+  {
+   "bond": "0",
+   "bondRequirement": "0",
+   "collateral": "0",
+   "collateralToken": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "debt": "0",
+   "debtToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "fixedLeg": "0",
+   "lastUpdate": 1794311063,
+   "maturity": 1794383363,
+   "overduePeriod": 86400,
+   "pod": "0x2d4f5498d5ef6069c7e97062d846e5053ce633ff",
+   "status": "resolved",
+   "surplus": "0"
+  },
+  {
+   "bond": "338630",
+   "bondRequirement": "0",
+   "collateral": "2999678826748251",
+   "collateralToken": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "debt": "0",
+   "debtToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "fixedLeg": "0",
+   "lastUpdate": 1794689747,
+   "maturity": 1802165915,
+   "overduePeriod": 86400,
+   "pod": "0x2f3c39aaba6f192f6faacbabdb55871fff9490d4",
+   "status": "active",
+   "surplus": "389787545"
+  },
+  {
+   "bond": "6176",
+   "bondRequirement": "0",
+   "collateral": "0",
+   "collateralToken": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+   "debt": "0",
+   "debtToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "fixedLeg": "0",
+   "lastUpdate": 1794461495,
+   "maturity": 1797511139,
+   "overduePeriod": 86400,
+   "pod": "0x2fc8e7165fa558c31bbec821909f210b6d8a0d86",
+   "status": "active",
+   "surplus": "0"
+  },
+  {
+   "bond": "12930",
+   "bondRequirement": "0",
+   "collateral": "14061",
+   "collateralToken": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+   "debt": "4120000",
+   "debtToken": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "fixedLeg": "14",
+   "lastUpdate": 1794313271,
+   "maturity": 1797593663,
+   "overduePeriod": 86400,
+   "pod": "0x4d69acc0d6d7a54bed69fd81e2e9b3e13cd5d701",
+   "status": "active",
+   "surplus": "0"
+  },
+  {
+   "bond": "72196196",
+   "bondRequirement": "0",
+   "collateral": "10387800250000000000",
+   "collateralToken": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "debt": "9611550000",
+   "debtToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "fixedLeg": "5322134",
+   "lastUpdate": 1796491595,
+   "maturity": 1803901511,
+   "overduePeriod": 86400,
+   "pod": "0x6e1367212479d7ca9f20ddb78e75494187312a05",
+   "status": "active",
+   "surplus": "1301314835"
+  },
+  {
+   "bond": "28918",
+   "bondRequirement": "0",
+   "collateral": "28305",
+   "collateralToken": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+   "debt": "3850000",
+   "debtToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "fixedLeg": "0",
+   "lastUpdate": 1795163339,
+   "maturity": 1802939339,
+   "overduePeriod": 86400,
+   "pod": "0x716c1d33577f2744315aee3f26a4754e3d3d43f7",
+   "status": "active",
+   "surplus": "0"
+  },
+  {
+   "bond": "3844",
+   "bondRequirement": "0",
+   "collateral": "999444440628197",
+   "collateralToken": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "debt": "0",
+   "debtToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "fixedLeg": "0",
+   "lastUpdate": 1795004579,
+   "maturity": 1794918059,
+   "overduePeriod": 86400,
+   "pod": "0x77b216949d78df0952037142d1bd78184c954862",
+   "status": "overdue",
+   "surplus": "0"
+  },
+  {
+   "bond": "33721",
+   "bondRequirement": "0",
+   "collateral": "3008",
+   "collateralToken": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+   "debt": "0",
+   "debtToken": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "fixedLeg": "4620",
+   "lastUpdate": 1795233419,
+   "maturity": 1796905139,
+   "overduePeriod": 86400,
+   "pod": "0x7bbcea5e1aa5fc581d726f84a0efbdf47e970c53",
+   "status": "active",
+   "surplus": "0"
+  },
+  {
+   "bond": "1517",
+   "bondRequirement": "0",
+   "collateral": "4946",
+   "collateralToken": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+   "debt": "0",
+   "debtToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "fixedLeg": "0",
+   "lastUpdate": 1794658523,
+   "maturity": 1794572015,
+   "overduePeriod": 86400,
+   "pod": "0x7f9f64982def4bfc6f4f4616c0ea5465933abc52",
+   "status": "overdue",
+   "surplus": "0"
+  },
+  {
+   "bond": "30045",
+   "bondRequirement": "0",
+   "collateral": "20000",
+   "collateralToken": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+   "debt": "4000000",
+   "debtToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "fixedLeg": "0",
+   "lastUpdate": 1794311003,
+   "maturity": 1802087003,
+   "overduePeriod": 86400,
+   "pod": "0x83b03b18e0d3c808488c3df7863b7c32fc61d890",
+   "status": "active",
+   "surplus": "0"
+  },
+  {
+   "bond": "18582",
+   "bondRequirement": "0",
+   "collateral": "20000",
+   "collateralToken": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+   "debt": "5000000",
+   "debtToken": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "fixedLeg": "0",
+   "lastUpdate": 1794462047,
+   "maturity": 1798350047,
+   "overduePeriod": 86400,
+   "pod": "0x8a5c3f93b6ef18f5973f6541d454923a44810ca3",
+   "status": "active",
+   "surplus": "0"
+  },
+  {
+   "bond": "1321",
+   "bondRequirement": "0",
+   "collateral": "6794",
+   "collateralToken": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+   "debt": "0",
+   "debtToken": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "fixedLeg": "0",
+   "lastUpdate": 1795088423,
+   "maturity": 1795001879,
+   "overduePeriod": 86400,
+   "pod": "0x9bd1f127cf692d9ea458000fbb62460b3d40ddf0",
+   "status": "overdue",
+   "surplus": "0"
+  },
+  {
+   "bond": "1404",
+   "bondRequirement": "0",
+   "collateral": "507901673231880",
+   "collateralToken": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "debt": "0",
+   "debtToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "fixedLeg": "0",
+   "lastUpdate": 1794548027,
+   "maturity": 1794572255,
+   "overduePeriod": 86400,
+   "pod": "0xa384e23198d7070659aafb0f07233f8f594a2ac6",
+   "status": "active",
+   "surplus": "50081836"
+  },
+  {
+   "bond": "0",
+   "bondRequirement": "0",
+   "collateral": "0",
+   "collateralToken": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "debt": "0",
+   "debtToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "fixedLeg": "0",
+   "lastUpdate": 1796494679,
+   "maturity": 1803902255,
+   "overduePeriod": 86400,
+   "pod": "0xc8671777134d91f77a3819759aa1a6b289bc3b3d",
+   "status": "resolved",
+   "surplus": "0"
+  },
+  {
+   "bond": "472640",
+   "bondRequirement": "0",
+   "collateral": "4648406090017822",
+   "collateralToken": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "debt": "0",
+   "debtToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "fixedLeg": "0",
+   "lastUpdate": 1794704675,
+   "maturity": 1802165747,
+   "overduePeriod": 86400,
+   "pod": "0xe18e2fe62e5d5cd182bb65c9434f51c44be7e595",
+   "status": "active",
+   "surplus": "587735128"
+  },
+  {
+   "bond": "9411",
+   "bondRequirement": "0",
+   "collateral": "782",
+   "collateralToken": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+   "debt": "0",
+   "debtToken": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "fixedLeg": "0",
+   "lastUpdate": 1795609127,
+   "maturity": 1795522607,
+   "overduePeriod": 86400,
+   "pod": "0xf21f5da7b520a3d2afdadab196e8be7ffb3b2792",
+   "status": "overdue",
+   "surplus": "0"
+  },
+  {
+   "bond": "0",
+   "bondRequirement": "0",
+   "collateral": "0",
+   "collateralToken": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "debt": "0",
+   "debtToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "fixedLeg": "0",
+   "lastUpdate": 1794314663,
+   "maturity": 1794915959,
+   "overduePeriod": 86400,
+   "pod": "0xf70a22426612af522b59419f72dc561ef3d0e162",
+   "status": "resolved",
+   "surplus": "0"
+  },
+  {
+   "bond": "288",
+   "bondRequirement": "0",
+   "collateral": "4662830000000000",
+   "collateralToken": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "debt": "3460000",
+   "debtToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "fixedLeg": "0",
+   "lastUpdate": 1796195555,
+   "maturity": 1796281955,
+   "overduePeriod": 604800,
+   "pod": "0xffb7144d3536e49ca6fb76c3d1e3b48989dd637e",
+   "status": "active",
+   "surplus": "0"
+  }
+ ],
+ "source": "pods: psql (chain_id=1). trialBalance: ledger rebuilt after V6 (internal/analytics/testdata/trial_balance_v6.json, 'after') \u2014 the fee-recipient share moved from 2120 to 2150; regenerate only after the indexer has replayed the history.",
+ "trialBalance": [
+  {
+   "account": "1100_Iris_Treasury",
+   "asset": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "balance": "1123063037"
+  },
+  {
+   "account": "1100_Iris_Treasury",
+   "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "balance": "16752085640"
+  },
+  {
+   "account": "1100_Iris_Treasury",
+   "asset": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "balance": "32947848"
+  },
+  {
+   "account": "1200_Iris_Collateral_At_Venue",
+   "asset": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+   "balance": "17069"
+  },
+  {
+   "account": "1200_Iris_Collateral_At_Venue",
+   "asset": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "balance": "10906274011030626150"
+  },
+  {
+   "account": "1200_Iris_Collateral_At_Venue",
+   "asset": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+   "balance": "80827"
+  },
+  {
+   "account": "1210_Iris_Surplus_At_Venue",
+   "asset": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "balance": "2328919344"
+  },
+  {
+   "account": "1300_Iris_Fixed_Leg_Receivable",
+   "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "balance": "5322134"
+  },
+  {
+   "account": "1300_Iris_Fixed_Leg_Receivable",
+   "asset": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "balance": "4634"
+  },
+  {
+   "account": "2100_Iris_Due_To_Borrowers",
+   "asset": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+   "balance": "-17069"
+  },
+  {
+   "account": "2100_Iris_Due_To_Borrowers",
+   "asset": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "balance": "-10906274011030626150"
+  },
+  {
+   "account": "2100_Iris_Due_To_Borrowers",
+   "asset": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+   "balance": "-80827"
+  },
+  {
+   "account": "2110_Iris_Due_To_Solvers",
+   "asset": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "balance": "-2328919344"
+  },
+  {
+   "account": "2120_Iris_Claimable_Pool",
+   "asset": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "balance": "-1010756735"
+  },
+  {
+   "account": "2120_Iris_Claimable_Pool",
+   "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "balance": "-63990155"
+  },
+  {
+   "account": "2120_Iris_Claimable_Pool",
+   "asset": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "balance": "-1696"
+  },
+  {
+   "account": "2150_Iris_Fee_Recipient_Payable",
+   "asset": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+   "balance": "-112306302"
+  },
+  {
+   "account": "2150_Iris_Fee_Recipient_Payable",
+   "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "balance": "-7108775"
+  },
+  {
+   "account": "2150_Iris_Fee_Recipient_Payable",
+   "asset": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "balance": "-187"
+  },
+  {
+   "account": "2200_Iris_Bond_Pool",
+   "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "balance": "-76986710"
+  },
+  {
+   "account": "2200_Iris_Bond_Pool",
+   "asset": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "balance": "-75965"
+  },
+  {
+   "account": "2300_Iris_Venue_Debt",
+   "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "balance": "-10122860000"
+  },
+  {
+   "account": "2300_Iris_Venue_Debt",
+   "asset": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "balance": "-9120000"
+  },
+  {
+   "account": "2310_Iris_Floating_Leg",
+   "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "balance": "-4348655"
+  },
+  {
+   "account": "2310_Iris_Floating_Leg",
+   "asset": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "balance": "-26"
+  },
+  {
+   "account": "2400_Iris_Fixed_Leg_Payable",
+   "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "balance": "-5322134"
+  },
+  {
+   "account": "2400_Iris_Fixed_Leg_Payable",
+   "asset": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "balance": "-4634"
+  },
+  {
+   "account": "3130_Iris_Venue_Interest",
+   "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "balance": "7286586"
+  },
+  {
+   "account": "3130_Iris_Venue_Interest",
+   "asset": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "balance": "25512"
+  },
+  {
+   "account": "3140_Iris_Settlement",
+   "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+   "balance": "-6484077931"
+  },
+  {
+   "account": "3140_Iris_Settlement",
+   "asset": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+   "balance": "-23775486"
+  }
+ ]
+}

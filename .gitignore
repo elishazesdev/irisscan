@@ -1,0 +1,17 @@
+bin/
+dist/
+tmp/
+coverage.out
+*.test
+*.log
+
+.env
+.env.*
+!.env.example
+
+/tailwindcss
+
+.zed/
+.idea/
+.vscode/
+.DS_Store

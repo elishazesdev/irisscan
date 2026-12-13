@@ -1,0 +1,19 @@
+.git
+.github
+
+.env
+.env.*
+!.env.example
+
+bin/
+dist/
+tmp/
+coverage.out
+*.log
+*.test
+
+# Tailwind CLI binary — never part of the build context.
+tailwindcss
+
+compose*.yaml
+README.md

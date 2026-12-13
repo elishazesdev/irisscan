@@ -1,0 +1,46 @@
+{
+  "data": {
+    "loan": {
+      "chainId": 1,
+      "pod": "0x716c1d33577f2744315aee3f26a4754e3d3d43f7",
+      "borrower": "0xb58c2633b4a0bd9ee391b4d077eaa977cae4149d",
+      "solver": "0x0af7c9f0962691e364b2640f16fcd3b9d86d9fcb",
+      "venueBitmap": "3",
+      "fee": "100000000000000000",
+      "fixedRate": "46700000000000000",
+      "overdueRate": "100000000000000000",
+      "bondLltv": "900000000000000000",
+      "maturity": "1802939339",
+      "duration": "7776000",
+      "overduePeriod": "86400",
+      "collateralToken": {
+        "address": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+        "symbol": "cbBTC",
+        "decimals": 8,
+        "priceUsd": 59355.29653115976
+      },
+      "debtToken": {
+        "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "symbol": "USDC",
+        "decimals": 6,
+        "priceUsd": 0.9999032400000001
+      },
+      "position": {
+        "chainId": 1,
+        "pod": "0x716c1d33577f2744315aee3f26a4754e3d3d43f7",
+        "collateral": "28305",
+        "debt": "3850000",
+        "bond": "28918",
+        "bondRequirement": "28918",
+        "collateralIndex": "1000204722971063520708158999",
+        "debtIndex": "1260234703080154014128805884",
+        "fixedLeg": "0",
+        "floatingLeg": "0",
+        "surplus": "0",
+        "venueId": 0,
+        "data": "0x",
+        "lastUpdate": "1795163339"
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{{template "cards" .}}
+
+{{/* registry-rows is hx-preserve so a per-tick frame refreshes the rows while
+     the filter selection and the NEXT cursor survive on the client. */}}
+<div id="registry-rows" hx-preserve class="border border-neutral-800 bg-neutral-900">
+  {{template "registry" .}}
+</div>

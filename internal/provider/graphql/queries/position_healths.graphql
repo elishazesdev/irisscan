@@ -1,0 +1,23 @@
+query GetAllPositionHealths($limit: Int!, $after: String) {
+  positionHealths(
+    where: { chainId: 1 }
+    orderBy: "pod"
+    orderDirection: "asc"
+    limit: $limit
+    after: $after
+  ) {
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    items {
+      chainId
+      pod
+      liquidatableAt
+      bondHealthFactor
+      venueLiquidated
+      updatedAt
+    }
+  }
+}

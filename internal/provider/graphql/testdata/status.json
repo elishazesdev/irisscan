@@ -1,0 +1,15 @@
+{
+  "data": {
+    "_meta": {
+      "status": {
+        "mainnet": {
+          "id": 1,
+          "block": {
+            "number": 26502568,
+            "timestamp": 1795734599
+          }
+        }
+      }
+    }
+  }
+}

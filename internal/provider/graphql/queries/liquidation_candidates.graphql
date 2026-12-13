@@ -1,0 +1,30 @@
+query GetLiquidationCandidates($maxBondHealthFactor: Float!, $now: BigInt!, $limit: Int!, $after: String) {
+  positionHealths(
+    where: {
+      chainId: 1
+      OR: [
+        { bondHealthFactor_lte: $maxBondHealthFactor }
+        { liquidatableAt_lte: $now }
+        { venueLiquidated: true }
+      ]
+    }
+    orderBy: "pod"
+    orderDirection: "asc"
+    limit: $limit
+    after: $after
+  ) {
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    items {
+      chainId
+      pod
+      liquidatableAt
+      bondHealthFactor
+      venueLiquidated
+      updatedAt
+    }
+  }
+}

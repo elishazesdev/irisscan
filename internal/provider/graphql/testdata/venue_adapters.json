@@ -1,0 +1,25 @@
+{
+  "data": {
+    "venueAdapters": {
+      "totalCount": 3,
+      "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": "eyJqc29uIjp7ImNoYWluSWQiOjEsInZlbnVlSWQiOjJ9fQ=="
+      },
+      "items": [
+        {
+          "venueId": 0,
+          "adapter": "0xe6bb75633eeb251c44569fc8cad3916f5f2cec2a"
+        },
+        {
+          "venueId": 1,
+          "adapter": "0xd64667d3162c49149cf455780d1e002664232f67"
+        },
+        {
+          "venueId": 2,
+          "adapter": "0xc3b4fa92abe5522b2cf28ce2a0a3b388626f9cfd"
+        }
+      ]
+    }
+  }
+}

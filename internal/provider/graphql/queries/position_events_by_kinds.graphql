@@ -1,0 +1,35 @@
+query GetPositionEventsByKinds($kinds: [String!]!, $limit: Int!, $after: String) {
+  positionEvents(
+    where: { chainId: 1, kind_in: $kinds }
+    orderBy: "blockNumber"
+    orderDirection: "asc"
+    limit: $limit
+    after: $after
+  ) {
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    items {
+      chainId
+      pod
+      kind
+      blockNumber
+      logIndex
+      timestamp
+      collateral
+      debt
+      bond
+      bondRequirement
+      collateralIndex
+      debtIndex
+      fixedLeg
+      floatingLeg
+      surplus
+      lastUpdate
+      venueId
+      data
+    }
+  }
+}

@@ -1,0 +1,48 @@
+query GetPositionById($chainId: Float!, $pod: String!) {
+  position(chainId: $chainId, pod: $pod) {
+    chainId
+    pod
+    collateral
+    debt
+    bond
+    bondRequirement
+    collateralIndex
+    debtIndex
+    fixedLeg
+    floatingLeg
+    surplus
+    venueId
+    data
+    lastUpdate
+    venueAdapter {
+      venueId
+      adapter
+    }
+    loan {
+      chainId
+      pod
+      borrower
+      solver
+      venueBitmap
+      fee
+      fixedRate
+      overdueRate
+      bondLltv
+      maturity
+      duration
+      overduePeriod
+      collateralToken {
+        address
+        symbol
+        decimals
+        priceUsd
+      }
+      debtToken {
+        address
+        symbol
+        decimals
+        priceUsd
+      }
+    }
+  }
+}

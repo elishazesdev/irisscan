@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}}</title>
+  {{/* SEO / share preview — edit the description here. */}}
+  <meta name="description" content="IRIS SCAN — read-only explorer for the IRIS protocol: pods, debt, collateral, health factors and liquidation candidates, indexed from chain.">
+  <meta name="theme-color" content="#000000">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="IRIS SCAN">
+  <meta property="og:description" content="Read-only explorer for the IRIS protocol: pods, debt, collateral, health factors and liquidation candidates, indexed from chain.">
+  <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/js/htmx.min.js" defer></script>
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body class="min-h-screen bg-black font-mono text-white">
+  <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-neutral-800 px-6 py-3">
+    <a href="/" class="flex items-center gap-2">
+      <img src="/static/logo.svg" alt="" class="h-5 w-auto">
+      <span class="tracking-widest text-white">IRIS SCAN</span>
+    </a>
+    {{/* The disclaimer sits opposite the logo so it is read on every page. */}}
+    <span class="border border-amber-500/40 px-2 py-0.5 text-[10px] tracking-widest text-amber-400"
+          title="An independent community scanner — not built, run or endorsed by the IRIS team.">UNOFFICIAL · NOT AFFILIATED WITH IRIS</span>
+  </header>
+
+  {{/* SSE live zone: .SSE swaps rail + body, .SSERail swaps the status strip
+       only, so a page body outside the zone is never touched by a tick. */}}
+  {{if .SSE}}
+  <div id="live" hx-ext="sse" hx-sse:connect="/v1/stream" hx-swap="innerHTML" sse-connect="/v1/stream">
+    {{template "rail" .}}
+    <main class="space-y-6 px-6 py-4">
+      {{template "content" .}}
+    </main>
+  </div>
+  {{else if .SSERail}}
+  <div id="live" hx-ext="sse" hx-sse:connect="/v1/stream?frame=rail" hx-swap="innerHTML" sse-connect="/v1/stream?frame=rail">
+    {{template "rail" .}}
+  </div>
+  <main class="space-y-6 px-6 py-4">
+    {{template "content" .}}
+  </main>
+  {{else}}
+  {{template "rail" .}}
+  <main class="space-y-6 px-6 py-4">
+    {{template "content" .}}
+  </main>
+  {{end}}
+
+  <footer class="flex flex-wrap items-baseline justify-between gap-3 border-t border-neutral-800 px-6 py-3 text-xs text-neutral-400">
+    <span class="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+      <a href="https://github.com/elishazesdev/irisscan" target="_blank" rel="noopener noreferrer"
+         class="tracking-widest hover:text-white">SOURCE ↗</a>
+      <span>© 2026 elishazesdev</span>
+      <button type="button" data-copy="elishazesdev@gmail.com" class="tabular hover:text-white"
+              title="click to copy">CONTACT · elishazesdev@gmail.com</button>
+    </span>
+    <span class="tabular" title="build stamp — a screenshot without it is not admissible evidence">{{buildStamp}}</span>
+  </footer>
+</body>
+</html>

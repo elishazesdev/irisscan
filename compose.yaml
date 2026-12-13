@@ -1,0 +1,61 @@
+name: irisscan
+
+services:
+  postgres:
+    image: postgres:19.0-alpine
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DATABASE:?Set POSTGRES_DATABASE in .env}
+      TZ: UTC
+
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5434"
+
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+    shm_size: "256mb"
+    stop_grace_period: 30s
+
+  app:
+    build:
+      context: .
+      target: runtime
+      args:
+        VERSION: ${VERSION:-dev}
+        GIT_SHA: ${GIT_SHA:-unknown}
+        BUILT_AT: ${BUILT_AT:-unknown}
+
+    image: irisscan:local
+    restart: unless-stopped
+    init: true
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    env_file:
+      - .env
+
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+
+    volumes:
+      - ./config.example.yaml:/app/config.yaml:ro
+
+    command: ["-config", "/app/config.yaml", "-env", "prod"]
+
+    stop_grace_period: 15s
+
+volumes:
+  pgdata:

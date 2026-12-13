@@ -1,0 +1,52 @@
+query GetLoans($limit: Int!, $after: String) {
+  loans(
+    where: { chainId: 1 }
+    orderBy: "pod"
+    orderDirection: "asc"
+    limit: $limit
+    after: $after
+  ) {
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    items {
+      chainId
+      pod
+      borrower
+      solver
+      venueBitmap
+      fee
+      fixedRate
+      overdueRate
+      bondLltv
+      maturity
+      duration
+      overduePeriod
+      collateralToken {
+        address
+        symbol
+        decimals
+        priceUsd
+      }
+      debtToken {
+        address
+        symbol
+        decimals
+        priceUsd
+      }
+      position {
+        collateral
+        debt
+        bond
+        bondRequirement
+        fixedLeg
+        floatingLeg
+        surplus
+        venueId
+        lastUpdate
+      }
+    }
+  }
+}

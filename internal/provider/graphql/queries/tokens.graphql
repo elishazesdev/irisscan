@@ -1,0 +1,15 @@
+query GetTokens($limit: Int!, $after: String) {
+    tokens(limit: $limit, after: $after) {
+        totalCount
+        pageInfo {
+            hasNextPage
+            endCursor
+        }
+        items {
+            address
+            symbol
+            decimals
+            priceUsd
+        }
+    }
+}

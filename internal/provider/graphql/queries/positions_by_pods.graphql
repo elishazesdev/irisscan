@@ -1,0 +1,61 @@
+query GetPositionsByPods($pods: [String!]!, $limit: Int!, $after: String) {
+    positions(
+        where: { chainId: 1, pod_in: $pods }
+        orderBy: "pod"
+        orderDirection: "asc"
+        limit: $limit
+        after: $after
+    ) {
+        totalCount
+        pageInfo {
+            hasNextPage
+            endCursor
+        }
+        items {
+            chainId
+            pod
+            collateral
+            debt
+            bond
+            bondRequirement
+            collateralIndex
+            debtIndex
+            fixedLeg
+            floatingLeg
+            surplus
+            venueId
+            data
+            lastUpdate
+            venueAdapter {
+                venueId
+                adapter
+            }
+            loan {
+                chainId
+                pod
+                borrower
+                solver
+                maturity
+                duration
+                overduePeriod
+                fixedRate
+                overdueRate
+                bondLltv
+                fee
+                venueBitmap
+                collateralToken {
+                    address
+                    symbol
+                    decimals
+                    priceUsd
+                }
+                debtToken {
+                    address
+                    symbol
+                    decimals
+                    priceUsd
+                }
+            }
+        }
+    }
+}

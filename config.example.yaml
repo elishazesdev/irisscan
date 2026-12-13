@@ -1,0 +1,148 @@
+# Service configuration (Ethereum Mainnet).
+service_name: "irisscan"
+
+network:
+  name: ethereum-mainnet
+  chain_id: 1
+  # Iris deployment block.
+  start_block: 26348673
+  request_timeout: 10s
+  rpc_cooldown: 30s
+
+  # Execution endpoints: request/response JSON-RPC (eth_call, eth_getCode, ...).
+  rpc_urls:
+    - ${RPC_URL} # execution client https endpoint
+    - ${RPC_URL_2}
+
+
+  # Websocket endpoints: subscriptions (newHeads, logs).
+  ws_rpc_urls:
+    - ${RPC_WS_URL}
+
+# INTEGRATION TEST ONLY
+fork:
+  api_key: ${ANVIL_API_KEY}
+  block: 26398700
+
+graphql:
+  endpoint: ${GRAPHQL_URL} # only one endpoint - "https://api.iris.credit/graphql"
+  requests_per_second: 5
+  burst: 5
+  max_retries: 2
+  timeout: 15s
+
+contracts:
+  iris_core: "0x77310475712D7a127D694B3e9D186d9f4a423bd9"
+  pod_impl: "0x31737b24DfE3eb77ee12a6eA764980dE36E03811"
+  blm: "0xB0ffB27D9D7f160d588c669329F807e58aDd4eeF"
+  whitelist_blm: "0xA5eaa1F8124bf8BD66e9E08FfB757B9bf936581a"
+  timelock: "0x75E7B524FCb597946E60e90A569a443D502a638c"
+  bundler3: "0x0Da86735035c5ffC94E87D4ECFfbd49cE5952924"
+  general_adapter: "0x51a068Af81de4cd7D34D99a43ce7FBCfcEF7C49F"
+  multicall3: "0xcA11bde05977b3631167028862bE2a173976CA11"
+
+venues:
+  - id: 0
+    name: aave_v3
+    version: v3
+    adapter: "0xe6bb75633eeb251c44569fc8cad3916f5F2cEC2A"
+    market: "0x87870Bca3F3fD6335C3F4ce8392D69350B4fA4E2"
+  - id: 1
+    name: morpho_blue
+    version: v1
+    adapter: "0xD64667D3162c49149cF455780d1e002664232F67"
+    market: "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb"
+  - id: 2
+    name: sparklend
+    version: v1
+    adapter: "0xc3B4fA92abE5522B2cf28Ce2a0a3B388626f9cfD"
+    market: "0xC13e21B648A5Ee794902342038FF3aDAB66BE987"
+
+tokens:
+  - address: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2"
+    symbol: "WETH"
+    decimals: 18
+  - address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+    symbol: "USDC"
+    decimals: 6
+  - address: "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599"
+    symbol: "WBTC"
+    decimals: 8
+  - address: "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0"
+    symbol: "wstETH"
+    decimals: 18
+  - address: "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf"
+    symbol: "cbBTC"
+    decimals: 8
+  - address: "0xdac17f958d2ee523a2206206994597c13d831ec7"
+    symbol: "USDT"
+    decimals: 6
+
+indexer:
+  chunk_size: 20000
+  confirmations: 12
+  end_block: ${BACKFILL_END_BLOCK}
+  poll_interval: 6s
+  health_interval: ${HEALTH_INTERVAL}
+  health_snapshot_interval: 60s
+  multicall_batch_size: 20
+  max_bond_health_factor: 1.05
+  pod_health_retention_days: 7
+  health_retention_interval: 1h
+
+venue:
+  batch_size: 20
+  cache_ttl: 30s
+  refresh_interval: 1m
+  stale_after: 5m
+  retry_attempts: 3
+  retry_backoff: 200ms
+
+api:
+  server_name: "irisscan"
+  # release refuses to start with a secret shorter than 32 bytes: the session
+  # cookie is only HMAC-signed, never encrypted, so the key is the whole cost
+  # of forgery. Generate one: openssl rand -base64 32
+  secret_key:  ${SECRET_API_KEY}
+  enabled: true
+  # Loopback bind = the documented topology behind a local reverse proxy.
+  # The proxy MUST be declared in trusted_proxies below, otherwise every
+  # visitor arrives under the proxy's address and shares ONE rate-limit bucket.
+  address: ${API_ADDRESS}
+  rate_limit_rps: 10
+  rate_limit_burst: 20
+  # Reverse proxies we trust to state the client IP in X-Forwarded-For
+  # (plain IPs or CIDRs). [] = trust nobody: the client IP is the TCP peer.
+  # With nginx on this host: ["127.0.0.1/32"]. An invalid entry is a startup
+  # warning, not a silent fallback.
+  trusted_proxies: []
+  # Edge header carrying the real client IP, honored UNCONDITIONALLY by gin —
+  # enable only when the edge overwrites it (Cloudflare) and the origin is
+  # not reachable directly:
+  # trusted_platform: "CF-Connecting-IP"
+  # Non-safe methods without Origin/Referer are denied unless this is true
+  # (for future API clients; the browser site never needs it).
+  allow_no_origin: false
+  # In-flight request cap; over-cap gets 503. Keep sse_max_connections well
+  # below this: open streams hold a slot for their whole life.
+  max_concurrent: 1024
+  # Same-origin SSR site: no CORS headers at all. "*" is an explicit opt-in
+  # and reflects any origin — do not set it here.
+  cors_origins: ["127.0.0.1", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"]
+  read_timeout: 10s
+  write_timeout: 30s
+  idle_timeout: 60s
+  shutdown_timeout: 5s
+  sse_interval: 2s
+  sse_max_connections: 256
+  # One address must not consume the whole stream budget above.
+  sse_max_connections_per_ip: 16
+
+postgres:
+  host: ${POSTGRES_HOST}
+  port: ${POSTGRES_PORT}
+  user: ${POSTGRES_USER}
+  password: ${POSTGRES_PASSWORD}
+  database: ${POSTGRES_DATABASE}
+  ssl_mode: ${POSTGRES_SSL_MODE}
+  connection_timeout: ${POSTGRES_CONN_TIMEOUT}

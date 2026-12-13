@@ -1,0 +1,47 @@
+# NOTE: the IRIS schema declares loan/position chainId arguments as Float,
+# so the variable must be Float! — an Int! variable is rejected with
+# GRAPHQL_VALIDATION_FAILED.
+query GetLoanById($chainId: Float!, $pod: String!) {
+  loan(chainId: $chainId, pod: $pod) {
+    chainId
+    pod
+    borrower
+    solver
+    venueBitmap
+    fee
+    fixedRate
+    overdueRate
+    bondLltv
+    maturity
+    duration
+    overduePeriod
+    collateralToken {
+      address
+      symbol
+      decimals
+      priceUsd
+    }
+    debtToken {
+      address
+      symbol
+      decimals
+      priceUsd
+    }
+    position {
+      chainId
+      pod
+      collateral
+      debt
+      bond
+      bondRequirement
+      collateralIndex
+      debtIndex
+      fixedLeg
+      floatingLeg
+      surplus
+      venueId
+      data
+      lastUpdate
+    }
+  }
+}

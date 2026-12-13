@@ -1,0 +1,12 @@
+<!-- 404 screen for unknown routes. API clients keep the JSON contract — this
+     page is only rendered when the request asked for text/html. -->
+<div class="corner-brackets mx-auto max-w-xl border border-neutral-800 bg-neutral-900 p-8">
+  <div class="text-2xl tracking-widest text-white">404 · PAGE NOT FOUND</div>
+  <div class="mt-3 text-sm text-neutral-400">
+    Nothing is served at <span class="tabular">{{.Path}}</span>.
+  </div>
+  <div class="mt-2 text-xs text-neutral-400">
+    HTTP {{.code}} · {{.error}} — the path is not part of this scanner.
+  </div>
+  <a href="/" class="mt-6 inline-block text-xs tracking-widest text-neutral-400 hover:text-white">← registry</a>
+</div>

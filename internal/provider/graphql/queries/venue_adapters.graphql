@@ -1,0 +1,13 @@
+query GetVenueAdapters($limit: Int!, $after: String) {
+    venueAdapters(limit: $limit, after: $after) {
+        totalCount
+        pageInfo {
+            hasNextPage
+            endCursor
+        }
+        items {
+            venueId
+            adapter
+        }
+    }
+}

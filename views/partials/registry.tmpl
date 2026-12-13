@@ -1,0 +1,75 @@
+{{define "registry"}}
+<div class="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 px-4 py-2">
+  <div class="flex flex-wrap gap-3 text-xs tracking-widest">
+    <a href="/" hx-get="/partials/registry" hx-target="#registry-rows" hx-swap="innerHTML"
+       class="{{if eq .Registry.Filter ""}}text-white{{else}}text-neutral-400 hover:text-white{{end}}">[ ALL ]</a>
+    <a href="/?status=active" hx-get="/partials/registry?status=active" hx-target="#registry-rows" hx-swap="innerHTML"
+       class="{{if eq .Registry.Filter "active"}}text-white{{else}}text-neutral-400 hover:text-white{{end}}">[ ACTIVE ]</a>
+    <a href="/?status=overdue" hx-get="/partials/registry?status=overdue" hx-target="#registry-rows" hx-swap="innerHTML"
+       class="{{if eq .Registry.Filter "overdue"}}text-white{{else}}text-neutral-400 hover:text-white{{end}}">[ OVERDUE ]</a>
+    <a href="/?status=liquidatable" hx-get="/partials/registry?status=liquidatable" hx-target="#registry-rows" hx-swap="innerHTML"
+       class="{{if eq .Registry.Filter "liquidatable"}}text-white{{else}}text-neutral-400 hover:text-white{{end}}">[ LIQUIDATABLE ]</a>
+    <a href="/?status=resolved" hx-get="/partials/registry?status=resolved" hx-target="#registry-rows" hx-swap="innerHTML"
+       class="{{if eq .Registry.Filter "resolved"}}text-white{{else}}text-neutral-400 hover:text-white{{end}}">[ RESOLVED ]</a>
+  </div>
+  <div class="text-[10px] tracking-widest text-neutral-400">CLICK A ROW TO OPEN THE POD CARD · CLICK AN ADDRESS TO COPY</div>
+</div>
+{{/* overflow-x-auto keeps narrow screens scrollable; BORROWER and RATE drop
+     out below md, so the desktop table is untouched. */}}
+<div class="overflow-x-auto">
+<table class="w-full text-xs">
+  <thead>
+    <tr class="text-left text-[10px] tracking-widest text-neutral-400">
+      <th class="px-4 py-2 font-normal">POD</th>
+      <th class="hidden px-2 py-2 font-normal md:table-cell">BORROWER</th>
+      <th class="px-2 py-2 font-normal">PAIR</th>
+      <th class="hidden px-2 py-2 text-right font-normal md:table-cell">RATE</th>
+      <th class="px-2 py-2 text-right font-normal">DEBT</th>
+      <th class="px-2 py-2 text-right font-normal">COLLATERAL</th>
+      <th class="px-2 py-2 font-normal">HF</th>
+      <th class="px-4 py-2 font-normal">LIFECYCLE / EXPOSURE</th>
+    </tr>
+  </thead>
+  <tbody>
+    <!-- Rows route to the pod card (app.js, with a text-selection guard). -->
+    {{range .Registry.Rows}}
+    <tr class="group cursor-pointer border-t border-neutral-800/70 hover:bg-neutral-900"
+        data-href="/pods/{{.Pod}}">
+      <td class="px-4 py-2 tabular text-white"><a href="/pods/{{.Pod}}" class="hover:text-neutral-400">{{addr .Pod}}</a></td>
+      <td class="hidden px-2 py-2 tabular text-neutral-400 md:table-cell">{{addr .Borrower}}</td>
+      <td class="px-2 py-2">{{.Pair}}</td>
+      <td class="hidden px-2 py-2 text-right tabular md:table-cell">{{wadPercent .Rate}}%</td>
+      {{/* Both amount cells are "asset + number" over the RAW integer. */}}
+      <td class="px-2 py-2 text-right tabular">{{symbol .DebtTokenAddr}} {{amountShort .Debt .DebtTokenAddr}}</td>
+      <td class="px-2 py-2 text-right tabular">{{symbol .CollateralTokenAddr}} {{amountShort .Collateral .CollateralTokenAddr}}</td>
+      <td class="px-2 py-2 tabular"><span class="text-white">{{.HFP}}</span> <span class="text-neutral-400">{{.HFBar}}</span></td>
+      <td class="whitespace-nowrap px-4 py-2">
+        <span class="{{statusTone .Status .ExposureState}}">[ {{statusLabel .Status .ExposureState}} ]</span>
+        {{if .DebtZero}}<span class="text-neutral-400">[ DEBT 0 ]</span>{{end}}
+        <div class="text-[10px] tracking-widest text-neutral-400">{{.ExposureState}}</div>
+      </td>
+    </tr>
+    {{else}}
+    <tr>
+      <td colspan="8" class="px-4 py-8 text-center tracking-widest text-neutral-400">NO PODS MATCH FILTER</td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+</div>
+{{if .Registry.NextCursor}}
+<div class="border-t border-neutral-800 px-4 py-2 text-right text-xs">
+  {{if .Registry.Filter}}
+  <a href="/?status={{.Registry.Filter}}&cursor={{.Registry.NextCursor}}"
+     hx-get="/partials/registry?status={{.Registry.Filter}}&cursor={{.Registry.NextCursor}}"
+     hx-target="#registry-rows" hx-swap="innerHTML"
+     class="inline-block border border-neutral-700 bg-white px-3 py-1 text-[11px] tracking-widest text-black hover:bg-neutral-200">NEXT »</a>
+  {{else}}
+  <a href="/?cursor={{.Registry.NextCursor}}"
+     hx-get="/partials/registry?cursor={{.Registry.NextCursor}}"
+     hx-target="#registry-rows" hx-swap="innerHTML"
+     class="inline-block border border-neutral-700 bg-white px-3 py-1 text-[11px] tracking-widest text-black hover:bg-neutral-200">NEXT »</a>
+  {{end}}
+</div>
+{{end}}
+{{end}}

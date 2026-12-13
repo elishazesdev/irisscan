@@ -1,0 +1,52 @@
+query GetLoansByParty($party: String!, $limit: Int!, $after: String) {
+    loans(
+        where: { chainId: 1, OR: [{ borrower: $party }, { solver: $party }] }
+        orderBy: "pod"
+        orderDirection: "asc"
+        limit: $limit
+        after: $after
+    ) {
+        totalCount
+        pageInfo {
+            hasNextPage
+            endCursor
+        }
+        items {
+            chainId
+            pod
+            borrower
+            solver
+            maturity
+            duration
+            overduePeriod
+            fixedRate
+            overdueRate
+            bondLltv
+            fee
+            venueBitmap
+            collateralToken {
+                address
+                symbol
+                decimals
+                priceUsd
+            }
+            debtToken {
+                address
+                symbol
+                decimals
+                priceUsd
+            }
+            position {
+                collateral
+                debt
+                bond
+                bondRequirement
+                fixedLeg
+                floatingLeg
+                surplus
+                venueId
+                lastUpdate
+            }
+        }
+    }
+}
