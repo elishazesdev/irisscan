@@ -13,8 +13,6 @@ the ledger journal behind every posting.
   touches user funds. It only reads logs and serves HTML/JSON.
 - **No JS framework.** Go templates + htmx + Tailwind, streamed over SSE.
 
-<!-- TODO: screenshot of the registry and of a pod passport -->
-
 ## Quick start
 
 ```sh
