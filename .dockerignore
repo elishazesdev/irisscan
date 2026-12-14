@@ -12,8 +12,10 @@ coverage.out
 *.log
 *.test
 
-# Tailwind CLI binary — never part of the build context.
 tailwindcss
 
 compose*.yaml
 README.md
+
+config.dev.yaml
+DEPLOY.private.md

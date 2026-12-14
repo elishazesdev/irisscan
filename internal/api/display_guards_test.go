@@ -1,11 +1,8 @@
 package api
 
-// V5 — regression guards for the display path: the amount formatter, the
-// golden render of the reference pod, the AS OF signature and the
-// bond_requirement agreement between the list and the card.
-
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -22,9 +19,6 @@ const (
 	podFfb7     = "0xffb7144d3536e49ca6fb76c3d1e3b48989dd637e"
 )
 
-// TestFormatUnitsGuard pins the five values of the specification directly on
-// calc.FormatUnits — the single formatter every template entry point goes
-// through.
 func TestFormatUnitsGuard(t *testing.T) {
 	for _, tc := range []struct {
 		raw  string
@@ -43,8 +37,6 @@ func TestFormatUnitsGuard(t *testing.T) {
 	}
 }
 
-// pod6e13Card is the reference pod with its real balances: the golden input of
-// the render guards below.
 func pod6e13Card() *models.PodCard {
 	card := samplePodCard(pod6e13)
 	card.Pod.CollateralToken = wstETHMainnet
@@ -58,10 +50,6 @@ func pod6e13Card() *models.PodCard {
 	card.Pod.CollateralIndex = "1000000000000000000000000000"
 	card.Pod.DebtIndex = "1178154633091623657588661474"
 	card.Pod.Maturity = 1_803_901_511
-	// The timestamp of the last EVENT that touched the pod — what AS OF must
-	// show. samplePodCard's analytics UpdatedAt is 2026-11-28 15:04, i.e. a
-	// write time; if the template ever regresses to it, the assertion below
-	// fails.
 	card.Pod.LastUpdate = 1_796_491_595
 	card.Analytics.BondRequirement = "72196196"
 	for i := range card.Entries {
@@ -71,9 +59,6 @@ func pod6e13Card() *models.PodCard {
 	return card
 }
 
-// TestGoldenPodCard0x6e13 is the golden render of the reference pod: every
-// number in SETTLEMENT carries a ticker, nothing falls back to the
-// "NO DECIMALS" marker, and AS OF is the pod's lastUpdate.
 func TestGoldenPodCard0x6e13(t *testing.T) {
 	r := require.New(t)
 	srv := newTestServer(cardStore(pod6e13Card(), nil), nil,
@@ -86,7 +71,7 @@ func TestGoldenPodCard0x6e13(t *testing.T) {
 
 	// Every number of the SETTLEMENT block has a unit next to it.
 	for _, want := range []string{
-		"BOND REQUIREMENT", "RESIDUAL TO MATURITY", "NET AFTER FLOATING",
+		"BOND REQUIREMENT", "REMAINING FIXED INTEREST", "NET AFTER FLOATING",
 		"PERFORMANCE FEE", "SURPLUS FEE",
 		"SOLVER · DEBT", "FEE RECIPIENT · DEBT",
 		"SOLVER · COLLATERAL", "FEE RECIPIENT · COLLATERAL",
@@ -107,21 +92,24 @@ func TestGoldenPodCard0x6e13(t *testing.T) {
 	r.Contains(body, "0.000000001301314835 wstETH", "surplus")
 }
 
-// TestAsOfIsLastUpdate: the SETTLEMENT signature must be the timestamp of the
-// last event that touched the pod, never the row's write time.
-func TestAsOfIsLastUpdate(t *testing.T) {
+func TestSettlementCarriesItsOwnReplayBlock(t *testing.T) {
 	r := require.New(t)
-	srv := newTestServer(cardStore(pod6e13Card(), nil), nil,
+	card := pod6e13Card()
+	srv := newTestServer(cardStore(card, nil), nil,
 		Config{Mode: string(ModeRelease), Tokens: mainnetTokens()})
 	body := assertHTML(t, do(srv, "/pods/"+pod6e13), http.StatusOK)
 
-	r.Contains(body, "AS OF 2026-12-05 17:26", "lastUpdate = 1796491595 (UTC)")
-	r.NotContains(body, "AS OF 2026-11-28 15:04",
-		"the analytics write time must never be shown as AS OF")
+	r.Contains(body, "SETTLEMENT ESTIMATE", "the block is an estimate, not a live reading")
+	r.Contains(body, fmt.Sprintf("REPLAYED TO BLOCK #%s", thousands(card.Analytics.StateBlock)),
+		"the header must carry the analytics replay block")
+	r.NotContains(body, "AS OF",
+		"no borrowed timestamp may date the settlement block")
+	r.NotContains(body, "IN DRAWDOWN",
+		"a positive drawdown is not an unhealthy bond and is not shown as one")
+	r.NotContains(body, "[ HEALTHY ]",
+		"the health slice carries no exact bond status, so none is invented")
 }
 
-// bondRequirementFixture wires a store where the health snapshot carries the
-// chain value for both reference pods.
 func bondRequirementFixture() *mockStore {
 	health := map[string]models.PodHealth{
 		pod6e13: {Pod: pod6e13, BondRequirement: "72196196"},
@@ -154,10 +142,6 @@ func bondRequirementFixture() *mockStore {
 	}
 }
 
-// TestBondRequirementAgreesBetweenListAndCard: the same pod must report the
-// same bond_requirement in GET /v1/pods and GET /v1/pods/{addr} — the value
-// comes from the health snapshot in both paths, never from the structurally
-// zero pods column.
 func TestBondRequirementAgreesBetweenListAndCard(t *testing.T) {
 	r := require.New(t)
 	srv := newTestServer(bondRequirementFixture(), nil, Config{Mode: string(ModeTest)})

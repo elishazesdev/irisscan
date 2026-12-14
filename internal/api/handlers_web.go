@@ -49,6 +49,9 @@ type MainHandler struct {
 	*deps
 }
 
+// venueHFTitle names the quantity the registry's HF column prints.
+const venueHFTitle = "VENUE HF · collateral × lltv / venue debt"
+
 // HandleMain serves GET / and GET /main (alias; "/" is canonical): the full
 // overview page. Query: status (registry filter), cursor (registry page),
 // mirrored into the HTMX partial endpoints.
@@ -230,6 +233,13 @@ func (h *MainHandler) podCardBase(ctx context.Context, addr string) (gin.H, erro
 // balances from the snapshot, the settlement metrics from the analytics row
 // (only when it exists — otherwise the template says so instead of showing
 // zeros), the event timeline and the journal.
+//
+// Every source after ListPodEvents is OPTIONAL: venue_state_latest, pod_health,
+// the venue oracle and the pod_health history are read independently, and a
+// failure of any of them degrades exactly that block — it is logged with the
+// pod and the source, the card still renders, and the raw error never reaches
+// the user. "Query succeeded, no row" and "query failed" are kept apart all the
+// way into the view model.
 func (h *MainHandler) buildPodCard(ctx context.Context, card models.PodCard) (*PodCardView, error) {
 	events, _, err := h.store.ListPodEvents(ctx, h.chainID, card.Pod.Pod, podCardEventsLimit, false, 0, 0)
 	if err != nil {
@@ -242,6 +252,12 @@ func (h *MainHandler) buildPodCard(ctx context.Context, card models.PodCard) (*P
 		Status: card.Pod.Status,
 		Meta:   metaFrom(card.Pod, symbol),
 		Events: make([]FeedRow, 0, len(events)),
+		// Defaults of a source that has not answered yet; each read below
+		// replaces them with the state it actually observed.
+		Venue:            venueRiskEmpty(),
+		Bond:             bondRiskEmpty(),
+		Candidate:        candidateEmpty(),
+		ObservationState: "empty",
 	}
 	for _, e := range events {
 		view.Events = append(view.Events, FeedRow{
@@ -256,56 +272,55 @@ func (h *MainHandler) buildPodCard(ctx context.Context, card models.PodCard) (*P
 	view.PostingsTotal = len(card.Entries)
 	view.Postings = postingsFrom(latestPostings(card.Entries, podCardPostingsLimit))
 
-	// The venue oracle is optional: a nil one, or a read that came back empty,
-	// leaves the fields blank and the template renders "—" — never a number
-	// that was not read, and never a failure of the whole page.
-	if h.oracle != nil {
-		view.Venue = &VenueNow{}
-		if ci, di, block, ok := h.oracle.FreshIndices(ctx, card.Pod); ok {
+	view.VenueIndices.Configured = h.oracle != nil && card.Pod.VenueID != nil
+	if view.VenueIndices.Configured {
+		if ci, di, block, ok := h.oracle.FreshIndices(ctx, card.Pod); ok && (ci != nil || di != nil) {
+			view.VenueIndices.OK = true
+			view.VenueIndices.Block = block
 			if ci != nil {
-				view.Venue.CollateralIndex = ci.String()
+				view.VenueIndices.CollateralIndex = ci.String()
 			}
 			if di != nil {
-				view.Venue.DebtIndex = di.String()
+				view.VenueIndices.DebtIndex = di.String()
 			}
-			view.Venue.Block = block
 		}
 	}
 
-	// Venue snapshot (venue_state_latest) and the bond side of the health
-	// snapshot: both are optional reads — a failure or a missing row leaves the
-	// fields empty and the template prints "—".
-	if vs, err := h.store.VenueStateByPods(ctx, h.chainID, []string{card.Pod.Pod}); err == nil {
-		if v, ok := vs[models.NormalizeAddress(card.Pod.Pod)]; ok {
-			view.VenueLltvSource = deref(v.LltvSource)
-			view.VenueLltv = deref(v.Lltv)
-			view.VenueHF = deref(v.VenueHF)
-		}
+	staleAfter := snapshotStaleAfter(h.cfg.HealthSnapshotInterval)
+	now := time.Now()
+
+	// VENUE SLICE — venue_state_latest.
+	if vs, verr := h.store.VenueStateByPods(ctx, h.chainID, []string{card.Pod.Pod}); verr != nil {
+		h.logger.Warn("pod card: venue slice read failed",
+			"pod", card.Pod.Pod, "source", "venue_state_latest", "err", verr)
+		view.Venue = venueRiskFailed()
+	} else if v, ok := vs[models.NormalizeAddress(card.Pod.Pod)]; ok {
+		view.Venue = venueRiskFrom(v, card.Pod.VenueID, staleAfter, now)
 	}
+
 	var healthRow *models.PodHealth
-	if hp, err := h.store.PodHealthByPods(ctx, h.chainID, []string{card.Pod.Pod}); err == nil {
-		if hrow, ok := hp[models.NormalizeAddress(card.Pod.Pod)]; ok {
-			hh := hrow
-			healthRow = &hh
-			if hh.BondHF != nil {
-				view.BondHF = strconv.FormatFloat(*hh.BondHF, 'f', -1, 64)
-			}
-			view.BondDrawdown = deref(hh.BondDrawdown)
-		}
+	if hp, herr := h.store.PodHealthByPods(ctx, h.chainID, []string{card.Pod.Pod}); herr != nil {
+		h.logger.Warn("pod card: health slice read failed",
+			"pod", card.Pod.Pod, "source", "pod_health", "err", herr)
+		view.Bond = bondRiskFailed()
+		view.Candidate = candidateFailed()
+	} else if hrow, ok := hp[models.NormalizeAddress(card.Pod.Pod)]; ok {
+		hh := hrow
+		view.Bond = bondRiskFrom(hh, staleAfter, now)
+		view.Candidate = candidateFrom(hh)
+		healthRow = &hh
 	}
 
-	// --- V4/V7.2: the reading beside the lifecycle marker ---------------
 	exp := calc.ExposureOf(card.Pod.Debt, card.Pod.Bond, card.Pod.Surplus)
 	view.ExposureState = string(exp)
+	view.Exposure = exposureView(string(exp))
 	view.DebtZero = exp != calc.ExposureDebtOutstanding
 	var analyticsRow *models.PodAnalytics
 	if card.HasAnalytics {
 		a := card.Analytics
 		analyticsRow = &a
 	}
-	// The guard reads the SERVED bond_requirement (pod_health, else
-	// pod_analytics): pods.bond_requirement is structurally 0 and would hide a
-	// member that is actually open.
+
 	br := bondRequirementFrom(healthRow, analyticsRow)
 	amounts := calc.PodAmounts{
 		Collateral:      card.Pod.Collateral,
@@ -321,23 +336,26 @@ func (h *MainHandler) buildPodCard(ctx context.Context, card models.PodCard) (*P
 	view.Guard = guardView(calc.CandidateGuard(amounts), amounts, decimals, symbol)
 	view.PendingWithdrawal = withdrawalView(calc.PendingWithdrawal(amounts), decimals, symbol)
 
-	// Observation sessions: the sampled history split into the bursts it was
-	// actually taken in. A failed read leaves the block empty — the template
-	// says there is nothing to show rather than rendering a session count.
-	if history, err := h.store.PodHealthHistory(ctx, h.chainID, card.Pod.Pod,
-		nil, nil, podCardHistoryLimit); err == nil && len(history) > 0 {
+	switch history, oerr := h.store.PodHealthHistory(ctx, h.chainID, card.Pod.Pod,
+		nil, nil, podCardHistoryLimit); {
+	case oerr != nil:
+		h.logger.Warn("pod card: health history read failed",
+			"pod", card.Pod.Pod, "source", "pod_health", "err", oerr)
+		view.ObservationState = "error"
+	case len(history) == 0:
+		view.ObservationState = "empty"
+	default:
 		stamps := make([]time.Time, 0, len(history))
 		for _, row := range history {
 			stamps = append(stamps, row.SnapshotAt)
 		}
 		obs := BuildObservation(stamps, h.cfg.HealthSnapshotInterval, time.Now())
 		view.Observation = &obs
+		view.ObservationState = "ok"
 	}
 	return view, nil
 }
 
-// deref unwraps a nullable string column into the template's empty-means-null
-// convention.
 func deref(s *string) string {
 	if s == nil {
 		return ""
@@ -345,9 +363,6 @@ func deref(s *string) string {
 	return *s
 }
 
-// metaFrom maps the pods snapshot onto the passport block. Amounts stay raw —
-// the template formats them with the token's decimals (amountWithTicker), rates
-// stay WAD (wadPercent) and timestamps stay unix (fmtTime).
 func metaFrom(p models.PodUpsert, symbol func(string) string) PodMeta {
 	venue := "—"
 	if p.VenueID != nil {
@@ -385,10 +400,13 @@ func metaFrom(p models.PodUpsert, symbol func(string) string) PodMeta {
 // settlementFrom maps the analytics row onto the settlement block. Amounts
 // stay raw: debt-side values are formatted with the debt token, collateral-side
 // ones with the collateral token (both live in Meta).
+//
+// BondHealthy is intentionally dropped: a positive drawdown is not an
+// unhealthy bond, and the health slice carries no exact health status this
+// block could show instead of it.
 func settlementFrom(a models.PodAnalytics) *PodSettlement {
 	return &PodSettlement{
 		BondRequirement:       a.BondRequirement,
-		BondHealthy:           a.BondHealthy,
 		Residual:              a.Residual,
 		Net:                   a.Net,
 		PerformanceFee:        a.PerformanceFee,
@@ -526,18 +544,24 @@ func (d *deps) buildRegistry(ctx context.Context, status string, hasCursor bool,
 		byPod[models.NormalizeAddress(k)] = v
 	}
 
+	venueByPod := make(map[string]models.VenueStateLatest, len(addrs))
+	if vs, verr := d.store.VenueStateByPods(ctx, d.chainID, addrs); verr != nil {
+		d.logger.Warn("venue state by pods", "err", verr)
+	} else {
+		for k, v := range vs {
+			venueByPod[models.NormalizeAddress(k)] = v
+		}
+	}
+
 	symbol := symbolFunc(d.cfg.Tokens)
 	reg := Registry{Filter: status, Rows: make([]RegistryRow, 0, len(items))}
 	for _, p := range items {
 		exp := calc.ExposureOf(p.Debt, p.Bond, p.Surplus)
 		row := RegistryRow{
-			Pod:      p.Pod,
-			Borrower: p.Borrower,
-			Pair:     symbol(p.CollateralToken) + " / " + symbol(p.DebtToken),
-			Rate:     p.FixedRate,
-			// Raw on-chain integers: the template is the only place that divides
-			// by 10^decimals (amountAbbrev / amountShort). Grouping here would
-			// feed "12,345,000,000" into FormatUnits and print garbage.
+			Pod:                 p.Pod,
+			Borrower:            p.Borrower,
+			Pair:                symbol(p.CollateralToken) + " / " + symbol(p.DebtToken),
+			Rate:                p.FixedRate,
 			Debt:                p.Debt,
 			DebtTokenAddr:       p.DebtToken,
 			Collateral:          p.Collateral,
@@ -545,12 +569,30 @@ func (d *deps) buildRegistry(ctx context.Context, status string, hasCursor bool,
 			ExposureState:       string(exp),
 			DebtZero:            exp != calc.ExposureDebtOutstanding,
 			Status:              p.Status,
+			Asof:                p.LastUpdate,
 			HFP:                 "—",
 			HFBar:               hfBar(nil),
+			HFTitle:             venueHFTitle + " · no venue snapshot",
 		}
-		if h, ok := byPod[models.NormalizeAddress(p.Pod)]; ok {
-			row.HFP = formatHF(h.BondHealthFactor)
-			row.HFBar = hfBar(h.BondHealthFactor)
+		pod := models.NormalizeAddress(p.Pod)
+		if v, ok := venueByPod[pod]; ok && v.VenueHF != nil {
+			if ratio, ok := wadValue(*v.VenueHF); ok {
+				row.HFP = strconv.FormatFloat(ratio, 'f', 4, 64)
+				row.HFBar = hfBar(&ratio)
+				row.HFTitle = venueHFTitle
+			}
+		}
+		if h, ok := byPod[pod]; ok {
+			if bond := formatHF(h.BondHealthFactor); bond != "—" {
+				row.BondHFP = bond
+				row.HFTitle += " · BOND HF " + bond + " (bondLltv / drawdown)"
+			}
+			if h.Candidate {
+				row.Candidate = true
+				if len(h.CandidateReasons) > 0 {
+					row.CandidateReason = strings.Join(h.CandidateReasons, " · ")
+				}
+			}
 		}
 		reg.Rows = append(reg.Rows, row)
 	}

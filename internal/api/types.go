@@ -164,17 +164,19 @@ type PodResponse struct {
 	OpenedLogIndex int32  `json:"opened_log_index"`
 	OpenedTx       string `json:"opened_tx"`
 
-	// Venue-side snapshot and its derivations. Every one
+	// venue-side snapshot and its derivations. Every one
 	// of them is null until the health worker has sampled the pod — null means
 	// "not sampled", never 0.
 	VenueLltv             *string `json:"venue_lltv"`
 	VenueLltvSource       *string `json:"venue_lltv_source"`
 	VenueHF               *string `json:"venue_hf"`
 	VenueLiquidationPrice *string `json:"venue_liquidation_price"`
-	// Bond-side numbers: bond_hf = bondLltv / drawdown (null when drawdown is
-	// 0 or unknown), bond_drawdown is the raw WAD value that tells "no
-	// obligation" (null) from "measured, no drawdown" (0).
-	BondHF       *string `json:"bond_hf"`
+	// bond_hf: dimensionless ratio of the WAD-scaled bond LLTV to
+	// bond_drawdown. Null when bond_drawdown is null or zero.
+	BondHF *string `json:"bond_hf"`
+	// bond_drawdown: contract-rounded drawdown in WAD. Null if there is no
+	// active bond obligation or the inputs are unavailable; zero if the
+	// obligation is active and there is no positive net funding loss.
 	BondDrawdown *string `json:"bond_drawdown"`
 	// Market identity derived from position.data (keccak256 of it).
 	MarketID      *string `json:"market_id"`

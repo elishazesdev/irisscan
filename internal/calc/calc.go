@@ -142,7 +142,13 @@ func AccrueLegsView(pos PositionState, loan LoanParams, fresh VenueIndices, now 
 		BondRequirement: copyInt(pos.BondRequirement),
 		LiquidatableAt:  int64(loan.Maturity + loan.OverduePeriod + 1), // models.go:251
 	}
-	view.BondHealthy, view.Drawdown, view.BondHealthFactor = bondHealth(pos, loan)
+
+	setBondHealth := func() {
+		accrued := pos
+		accrued.FixedLeg = view.FixedLeg
+		accrued.FloatingLeg = view.FloatingLeg
+		view.BondHealthy, view.Drawdown, view.BondHealthFactor = bondHealth(accrued, loan)
+	}
 
 	if now < pos.LastUpdate {
 		return AccruedView{}, fmt.Errorf("calc: now (%d) < lastUpdate (%d)", now, pos.LastUpdate)
@@ -159,6 +165,7 @@ func AccrueLegsView(pos PositionState, loan LoanParams, fresh VenueIndices, now 
 		view.FixedLeg = copyInt(pos.FixedLeg)
 		view.FloatingLeg = copyInt(pos.FloatingLeg)
 		view.Surplus = copyInt(pos.Surplus)
+		setBondHealth()
 		return view, nil
 	}
 
@@ -168,8 +175,8 @@ func AccrueLegsView(pos PositionState, loan LoanParams, fresh VenueIndices, now 
 	view.CollateralIndex = copyInt(fresh.CollateralIndex)
 	view.DebtIndex = copyInt(fresh.DebtIndex)
 
-	if fresh.DebtIndex.Sign() == 0 {
-		return AccruedView{}, fmt.Errorf("calc: fresh debtIndex is zero (div by zero, контракт revert'нул бы)")
+	if pos.DebtIndex.Sign() == 0 {
+		return AccruedView{}, fmt.Errorf("calc: pos debtIndex is zero (div by zero, контракт revert'нул бы)")
 	}
 	if fresh.CollateralIndex.Cmp(pos.CollateralIndex) < 0 {
 		return AccruedView{}, fmt.Errorf("calc: collateralIndex decreased %s -> %s (underflow в контракте)",
@@ -219,6 +226,7 @@ func AccrueLegsView(pos PositionState, loan LoanParams, fresh VenueIndices, now 
 	view.FixedLeg = new(big.Int).Add(pos.FixedLeg, view.FixedLegDelta)
 	view.FloatingLeg = new(big.Int).Add(pos.FloatingLeg, view.FloatingLegDelta)
 	view.Surplus = new(big.Int).Add(pos.Surplus, view.SurplusDelta)
+	setBondHealth()
 	return view, nil
 }
 
@@ -239,7 +247,7 @@ func bondHealth(pos PositionState, loan LoanParams) (healthy bool, drawdown *big
 	}
 	if pos.FloatingLeg.Cmp(pos.FixedLeg) <= 0 {
 		inf := math.Inf(1)
-		return true, nil, &inf // Iris.sol:728; drawdown=0 → ratio = +Inf
+		return true, new(big.Int), &inf // Iris.sol:728; drawdown=0 → ratio = +Inf
 	}
 	if pos.Bond.Sign() == 0 {
 		return false, nil, nil // invariant violated (the contract would revert)

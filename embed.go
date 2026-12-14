@@ -11,3 +11,6 @@ var FS embed.FS
 
 //go:embed config.example.yaml
 var ExampleConfig []byte
+
+//go:embed migrations/*.up.sql
+var MigrationFiles embed.FS

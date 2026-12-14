@@ -26,7 +26,7 @@
       <th class="hidden px-2 py-2 text-right font-normal md:table-cell">RATE</th>
       <th class="px-2 py-2 text-right font-normal">DEBT</th>
       <th class="px-2 py-2 text-right font-normal">COLLATERAL</th>
-      <th class="px-2 py-2 font-normal">HF</th>
+      <!--<th class="px-2 py-2 font-normal" title="venue HF · collateral × lltv / venue debt">HF</th>-->
       <th class="px-4 py-2 font-normal">LIFECYCLE / EXPOSURE</th>
     </tr>
   </thead>
@@ -42,11 +42,15 @@
       {{/* Both amount cells are "asset + number" over the RAW integer. */}}
       <td class="px-2 py-2 text-right tabular">{{symbol .DebtTokenAddr}} {{amountShort .Debt .DebtTokenAddr}}</td>
       <td class="px-2 py-2 text-right tabular">{{symbol .CollateralTokenAddr}} {{amountShort .Collateral .CollateralTokenAddr}}</td>
-      <td class="px-2 py-2 tabular"><span class="text-white">{{.HFP}}</span> <span class="text-neutral-400">{{.HFBar}}</span></td>
+      <!--<td class="px-2 py-2 tabular" title="{{.HFTitle}}">
+        <span class="text-white">{{.HFP}}</span> <span class="text-neutral-400">{{.HFBar}}</span>
+        {{if .BondHFP}}<div class="text-[10px] tracking-widest text-neutral-400">BOND {{.BondHFP}}</div>{{end}}
+      </td>-->
       <td class="whitespace-nowrap px-4 py-2">
-        <span class="{{statusTone .Status .ExposureState}}">[ {{statusLabel .Status .ExposureState}} ]</span>
+        <span class="{{statusTone .Status .ExposureState}}" title="lifecycle frozen at the last indexed event{{if .Asof}} · {{fmtTime .Asof}}{{end}}">[ {{statusLabel .Status .ExposureState}} ]</span>
         {{if .DebtZero}}<span class="text-neutral-400">[ DEBT 0 ]</span>{{end}}
         <div class="text-[10px] tracking-widest text-neutral-400">{{.ExposureState}}</div>
+        {{if .Candidate}}<div class="text-[10px] tracking-widest text-red-400">CANDIDATE{{if .CandidateReason}} · {{.CandidateReason}}{{end}}</div>{{end}}
       </td>
     </tr>
     {{else}}

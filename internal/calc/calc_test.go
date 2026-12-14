@@ -174,17 +174,30 @@ func TestBondHealth(t *testing.T) {
 
 func TestBondHealthFixedLegCoversFloating(t *testing.T) {
 	pos := basePos()
+	pos.BondRequirement = bi("1")
 	pos.FloatingLeg = bi("100")
 	pos.FixedLeg = bi("100")
-	v, err := AccrueLegsView(pos, baseLoan(), VenueIndices{pos.CollateralIndex, pos.DebtIndex}, pos.LastUpdate)
+
+	v, err := AccrueLegsView(
+		pos,
+		baseLoan(),
+		VenueIndices{pos.CollateralIndex, pos.DebtIndex},
+		pos.LastUpdate,
+	)
 	if err != nil {
 		t.Fatalf("AccrueLegsView: %v", err)
 	}
-	if !v.BondHealthy || v.Drawdown != nil {
-		t.Errorf("want healthy without drawdown, got healthy=%v drawdown=%v", v.BondHealthy, v.Drawdown)
+	if !v.BondHealthy {
+		t.Error("BondHealthy = false, want true")
 	}
-	if v.BondHealthFactor == nil || !math.IsInf(*v.BondHealthFactor, 1) {
-		t.Errorf("HF = %v, want +Inf", v.BondHealthFactor)
+	if v.Drawdown == nil || v.Drawdown.Sign() != 0 {
+		t.Errorf("Drawdown = %v, want measured zero", v.Drawdown)
+	}
+	if v.BondHealthFactor == nil {
+		t.Fatal("BondHealthFactor = nil, want +Inf")
+	}
+	if !math.IsInf(*v.BondHealthFactor, 1) {
+		t.Errorf("BondHealthFactor = %v, want +Inf", *v.BondHealthFactor)
 	}
 }
 

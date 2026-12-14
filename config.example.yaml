@@ -1,36 +1,66 @@
-# Service configuration (Ethereum Mainnet).
+# IRIS SCAN — application configuration, Ethereum Mainnet.
+#
+# PRESET: local machine with Docker (see compose.yaml / README.md).
+# Public file — it contains NO secrets. Every ${VAR} placeholder below is
+# expanded by the application itself from the container environment, i.e.
+# from ./.env (start from .env.example, it documents each variable).
+#
+# This file is baked into the image at build time (Dockerfile), so after
+# editing it rerun: docker compose up -d --build
+#
+# Sections:
+#   network    chain endpoints, backfill start block
+#   fork       anvil mainnet fork — integration tests only, ignored at runtime
+#   graphql    IRIS subgraph client + rate limits
+#   contracts  IRIS protocol contract addresses (mainnet, fixed)
+#   venues     lending markets shown on venue cards
+#   tokens     token metadata for balances/valuation
+#   indexer    backfill loop + health worker
+#   venue      on-chain venue reader cache tuning
+#   api        HTTP server (pages, HTMX partials, SSE, JSON /v1)
+#   postgres   database connection (DSN supplied by compose from .env)
+
 service_name: "irisscan"
 
+# --- Chain connection --------------------------------------------------------
 network:
   name: ethereum-mainnet
-  chain_id: 1
-  # Iris deployment block.
+  chain_id: 1               # the app refuses to start on any other chain
+  # Iris deployment block: the backfill starts here on a fresh database.
   start_block: 26348673
-  request_timeout: 10s
-  rpc_cooldown: 30s
+  request_timeout: 10s      # budget for one JSON-RPC call
+  rpc_cooldown: 30s         # how long a failing endpoint is taken out of rotation
 
-  # Execution endpoints: request/response JSON-RPC (eth_call, eth_getCode, ...).
+  # Execution endpoints (https): eth_call, eth_getCode, eth_getLogs, ...
+  # At least one is required; the app fails fast at startup without it.
+  # Empty optional entries are dropped automatically.
   rpc_urls:
-    - ${RPC_URL} # execution client https endpoint
-    - ${RPC_URL_2}
+    - ${RPC_URL}    # REQUIRED — your RPC provider endpoint (.env)
+    - ${RPC_URL_2}  # optional second endpoint, used for failover
 
-
-  # Websocket endpoints: subscriptions (newHeads, logs).
+  # Websocket endpoints (wss://): newHeads/log subscriptions. Optional:
+  # without them subscriptions are disabled and the indexer simply polls
+  # (that is the default preset).
   ws_rpc_urls:
     - ${RPC_WS_URL}
 
-# INTEGRATION TEST ONLY
+# --- Integration tests only --------------------------------------------------
+# Read by integration/ (local anvil fork of mainnet), never by the deployed
+# service. Leave ANVIL_API_KEY unset in .env for a normal deploy.
 fork:
   api_key: ${ANVIL_API_KEY}
   block: 26398700
 
+# --- IRIS subgraph (GraphQL) -------------------------------------------------
 graphql:
-  endpoint: ${GRAPHQL_URL} # only one endpoint - "https://api.iris.credit/graphql"
-  requests_per_second: 5
-  burst: 5
-  max_retries: 2
-  timeout: 15s
+  endpoint: ${GRAPHQL_URL}  # default public endpoint needs no key (.env)
+  requests_per_second: 5    # client-side rate limit
+  burst: 5                  # instantaneous allowance on top of the rate
+  max_retries: 2            # retries after a failed request
+  timeout: 15s              # budget for one GraphQL request
 
+# --- IRIS protocol contracts (Ethereum mainnet, fixed) -----------------------
+# No secret and no per-deployment value: changing these breaks the indexer.
 contracts:
   iris_core: "0x77310475712D7a127D694B3e9D186d9f4a423bd9"
   pod_impl: "0x31737b24DfE3eb77ee12a6eA764980dE36E03811"
@@ -41,6 +71,10 @@ contracts:
   general_adapter: "0x51a068Af81de4cd7D34D99a43ce7FBCfcEF7C49F"
   multicall3: "0xcA11bde05977b3631167028862bE2a173976CA11"
 
+# --- Lending venues ----------------------------------------------------------
+# One entry per venue rendered on venue cards:
+#   adapter = market adapter contract, market = the pool/market instance.
+# morpho_markets (optional list of pair/lltv/id entries) can be added per venue.
 venues:
   - id: 0
     name: aave_v3
@@ -58,6 +92,8 @@ venues:
     adapter: "0xc3B4fA92abE5522B2cf28Ce2a0a3B388626f9cfD"
     market: "0xC13e21B648A5Ee794902342038FF3aDAB66BE987"
 
+# --- Token metadata ----------------------------------------------------------
+# Used to label balances and values in the UI (decimals drive formatting).
 tokens:
   - address: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2"
     symbol: "WETH"
@@ -78,39 +114,50 @@ tokens:
     symbol: "USDT"
     decimals: 6
 
+# --- Indexer -----------------------------------------------------------------
 indexer:
-  chunk_size: 20000
-  confirmations: 12
+  chunk_size: 20000       # eth_getLogs block range per call (lower it on strict RPCs)
+  confirmations: 12       # blocks behind the head treated as final
+  # Optional explicit backfill cap. Empty/unset = live mode: catch up to
+  # head-confirmations and keep polling (the default preset).
   end_block: ${BACKFILL_END_BLOCK}
-  poll_interval: 6s
+  poll_interval: 6s       # pause between live-loop ticks
+  # Health worker period from .env: "0" disables it, empty falls back to 60s.
   health_interval: ${HEALTH_INTERVAL}
-  health_snapshot_interval: 60s
-  multicall_batch_size: 20
-  max_bond_health_factor: 1.05
-  pod_health_retention_days: 7
-  health_retention_interval: 1h
+  health_snapshot_interval: 60s   # how often a pod_health snapshot is stored
+  multicall_batch_size: 20        # pods per aggregate3 call
+  max_bond_health_factor: 1.05    # candidate threshold: HF <= this gets watched
+  pod_health_retention_days: 7    # snapshot history kept (explicit 0 = forever)
+  health_retention_interval: 1h   # how often old snapshots are pruned
 
+# --- On-chain venue reader cache --------------------------------------------
+# Keeps venue state warm so pod cards never fall back to one eth_call per pod.
 venue:
-  batch_size: 20
-  cache_ttl: 30s
-  refresh_interval: 1m
-  stale_after: 5m
-  retry_attempts: 3
-  retry_backoff: 200ms
+  batch_size: 20          # pods per on-chain batch read
+  cache_ttl: 30s          # an entry counts as fresh for this long
+  refresh_interval: 1m    # minimum spacing between refreshes of one cache key
+  stale_after: 5m         # hard age limit of a servable entry
+  retry_attempts: 3       # aggregate3 retries before giving up
+  retry_backoff: 200ms    # base retry delay, doubled per attempt
 
+# --- HTTP server -------------------------------------------------------------
 api:
   server_name: "irisscan"
-  # release refuses to start with a secret shorter than 32 bytes: the session
-  # cookie is only HMAC-signed, never encrypted, so the key is the whole cost
-  # of forgery. Generate one: openssl rand -base64 32
-  secret_key:  ${SECRET_API_KEY}
-  enabled: true
-  # Loopback bind = the documented topology behind a local reverse proxy.
-  # The proxy MUST be declared in trusted_proxies below, otherwise every
-  # visitor arrives under the proxy's address and shares ONE rate-limit bucket.
-  address: ${API_ADDRESS}
-  rate_limit_rps: 10
-  rate_limit_burst: 20
+  # REQUIRED in release mode (ENV=prod): the session cookie is only
+  # HMAC-signed, never encrypted, so this key is the whole cost of forgery —
+  # release refuses to start below 32 bytes. Generate one and put it in .env:
+  #   openssl rand -base64 32
+  secret_key: ${SECRET_API_KEY}
+  enabled: true           # false = run the indexer without the HTTP server
+
+  # Listen address: host + port. APP_PORT comes from .env; compose publishes
+  # 127.0.0.1:APP_PORT -> container APP_PORT, so one variable moves both ends.
+  port: ${APP_PORT}
+  host: "0.0.0.0"
+
+  rate_limit_rps: 10      # per-IP token-bucket refill rate (explicit 0 = off)
+  rate_limit_burst: 20    # token-bucket burst
+
   # Reverse proxies we trust to state the client IP in X-Forwarded-For
   # (plain IPs or CIDRs). [] = trust nobody: the client IP is the TCP peer.
   # With nginx on this host: ["127.0.0.1/32"]. An invalid entry is a startup
@@ -129,20 +176,17 @@ api:
   # Same-origin SSR site: no CORS headers at all. "*" is an explicit opt-in
   # and reflects any origin — do not set it here.
   cors_origins: ["127.0.0.1", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"]
-  read_timeout: 10s
-  write_timeout: 30s
-  idle_timeout: 60s
-  shutdown_timeout: 5s
-  sse_interval: 2s
-  sse_max_connections: 256
+  read_timeout: 10s       # header read budget
+  write_timeout: 30s      # response write budget (SSE opts out per connection)
+  idle_timeout: 60s       # keep-alive idle connections
+  shutdown_timeout: 5s    # graceful shutdown on SIGTERM
+  sse_interval: 2s        # tick of GET /v1/stream (explicit 0 = stream off)
+  sse_max_connections: 256      # global concurrent stream cap
   # One address must not consume the whole stream budget above.
   sse_max_connections_per_ip: 16
 
+# --- PostgreSQL --------------------------------------------------------------
 postgres:
-  host: ${POSTGRES_HOST}
-  port: ${POSTGRES_PORT}
-  user: ${POSTGRES_USER}
-  password: ${POSTGRES_PASSWORD}
-  database: ${POSTGRES_DATABASE}
-  ssl_mode: ${POSTGRES_SSL_MODE}
-  connection_timeout: ${POSTGRES_CONN_TIMEOUT}
+  # Full connection string. Compose derives it from POSTGRES_* in .env —
+  # you never hand-write this URL for the Docker preset.
+  dsn: ${DATABASE_URL}

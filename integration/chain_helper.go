@@ -16,7 +16,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -91,7 +93,12 @@ func Boot() (teardown func(), err error) {
 		return nil, fmt.Errorf("fork.block must be set")
 	}
 	if cfg.Fork.UpstreamURL() == "" {
-		return nil, fmt.Errorf("fork.url (or fork.api_key) must be set")
+		u := os.Getenv("RPC_URL")
+		if len(u) != 0 {
+			cfg.Fork.ApiKey = u
+		} else {
+			return nil, fmt.Errorf("fork.apikey must be set")
+		}
 	}
 	if cfg.Indexer.EndBlock == 0 {
 		return nil, fmt.Errorf("indexer.end_block must be set")
@@ -109,7 +116,7 @@ func Boot() (teardown func(), err error) {
 		return nil, fmt.Errorf("start anvil: %w", err)
 	}
 
-	pool, pgContainer, err := startTestPostgres(ctx, &cfg.Postgres)
+	pool, pgContainer, err := startTestPostgres(ctx, cfg.Postgres.DSN)
 	if err != nil {
 		_ = anvil.Close(context.Background())
 		cancel()
@@ -164,46 +171,42 @@ func Boot() (teardown func(), err error) {
 	}, nil
 }
 
-func startTestPostgres(ctx context.Context, pc *config.PostgresConfig) (*pgxpool.Pool, *testpostgres.PostgresContainer, error) {
+func startTestPostgres(ctx context.Context, dsn string) (*pgxpool.Pool, *testpostgres.PostgresContainer, error) {
 	bootCtx, cancelBoot := context.WithTimeout(ctx, bootTmo)
 	defer cancelBoot()
 
+	migrationDir, migrationPaths, err := writeEmbeddedMigrations()
+	if err != nil {
+		return nil, nil, err
+	}
+	defer os.RemoveAll(migrationDir)
+
 	c, err := testpostgres.Run(bootCtx, pgImage,
-		testpostgres.WithDatabase(pc.Database),
-		testpostgres.WithUsername(pc.User),
-		testpostgres.WithPassword(pc.Password),
+		testpostgres.WithDatabase("test"),
+		testpostgres.WithUsername("test"),
+		testpostgres.WithPassword("test"),
 		testpostgres.BasicWaitStrategies(),
+		testpostgres.WithInitScripts(migrationPaths...),
 	)
 	if err != nil {
 		return nil, nil, fmt.Errorf("run postgres: %w", err)
 	}
 
-	host, err := c.Host(ctx)
+	dsn, err = c.ConnectionString(ctx, "sslmode=disable")
 	if err != nil {
-		return nil, nil, fmt.Errorf("postgres host: %w", err)
+		_ = c.Terminate(ctx)
+		return nil, nil, fmt.Errorf("get postgres connection string: %w", err)
 	}
-	port, err := c.MappedPort(ctx, "5432")
-	if err != nil {
-		return nil, nil, fmt.Errorf("postgres port: %w", err)
-	}
-
-	dsn := fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=%s",
-		pc.User, pc.Password, host, port.Port(), pc.Database, pc.SSLMode)
 
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
+		_ = c.Terminate(ctx)
 		return nil, nil, err
 	}
 	if err := pool.Ping(ctx); err != nil {
 		pool.Close()
+		_ = c.Terminate(ctx)
 		return nil, nil, fmt.Errorf("ping postgres: %w", err)
-	}
-
-	// The app's own migrator is the single runner of migrations/*.up.sql: the
-	// same code path dev and prod take, and the one this suite exercises.
-	if _, err := postgres.New(pool).Migrate(ctx, migrationsFS()); err != nil {
-		pool.Close()
-		return nil, nil, fmt.Errorf("migrate: %w", err)
 	}
 
 	// Fail early and legibly if a migration did not land: the backfill would
@@ -211,14 +214,59 @@ func startTestPostgres(ctx context.Context, pc *config.PostgresConfig) (*pgxpool
 	var regclass *string
 	if err := pool.QueryRow(ctx, "SELECT to_regclass('pods')").Scan(&regclass); err != nil {
 		pool.Close()
+		_ = c.Terminate(ctx)
 		return nil, nil, fmt.Errorf("check pods table: %w", err)
 	}
 	if regclass == nil {
 		pool.Close()
+		_ = c.Terminate(ctx)
 		return nil, nil, fmt.Errorf("migrations not applied: table pods is missing")
 	}
 
 	return pool, c, nil
+}
+
+func writeEmbeddedMigrations() (dir string, paths []string, err error) {
+	entries, err := fs.ReadDir(irisscan.MigrationFiles, "migrations")
+	if err != nil {
+		return "", nil, fmt.Errorf("read embedded migrations: %w", err)
+	}
+
+	dir, err = os.MkdirTemp("", "irisscan-migrations-*")
+	if err != nil {
+		return "", nil, fmt.Errorf("create migrations temp dir: %w", err)
+	}
+
+	cleanup := func(err error) (string, []string, error) {
+		_ = os.RemoveAll(dir)
+		return "", nil, err
+	}
+
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, ".up.sql") {
+			continue
+		}
+
+		data, err := fs.ReadFile(irisscan.MigrationFiles, path.Join("migrations", name))
+		if err != nil {
+			return cleanup(fmt.Errorf("read embedded migration %s: %w", name, err))
+		}
+
+		filePath := filepath.Join(dir, name)
+		if err := os.WriteFile(filePath, data, 0o600); err != nil {
+			return cleanup(fmt.Errorf("write migration %s: %w", name, err))
+		}
+
+		paths = append(paths, filePath)
+	}
+
+	if len(paths) == 0 {
+		return cleanup(fmt.Errorf("no .up.sql migrations found in embedded migration/"))
+	}
+	sort.Strings(paths)
+
+	return dir, paths, nil
 }
 
 func GetEnvChain(t *testing.T) *Env {

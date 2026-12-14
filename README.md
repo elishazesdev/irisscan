@@ -15,34 +15,67 @@ the ledger journal behind every posting.
 
 ## Quick start
 
+Requirements: Docker with Compose v2
+
 ```sh
-cp .env.example .env      # then fill it in — see Configuration
-make dev                  # docker compose up --build
+cp .env.example .env        # 1. copy the documented template
+# 2. edit .env — exactly three values are required:
+#      RPC_URL           your Ethereum mainnet JSON-RPC endpoint
+#      SECRET_API_KEY    openssl rand -base64 32
+#      POSTGRES_PASSWORD letters/digits/hyphens
+docker compose up -d --build # 3. build and start
 ```
 
-The site listens on `http://127.0.0.1:${APP_PORT:-8080}`.
+The site listens on `http://127.0.0.1:8080` (`APP_PORT` in `.env`).
+
+Verify and follow along:
+
+```sh
+docker compose ps           # app: healthy, migrations: exited (0)
+docker compose logs -f app  # contract verification + backfill progress
+```
+
+> **First run note:** on an empty database the indexer backfills from the IRIS
+> deployment block (26348673). With a free/public RPC this takes a while and
+> may hit rate limits; the site serves whatever is indexed so far.
+
+### What each file does
+
+| File | Role |
+|---|---|
+| `.env` (from `.env.example`) | All secrets and per-machine values. Gitignored. |
+| `config.example.yaml` | The full application schema, committed, heavily commented. Baked into the image; every `${VAR}` in it is expanded from `.env` at startup. |
+| `compose.yaml` | The deploy itself: postgres → migrations → app. |
+| `Dockerfile` | Multi-stage build: binary, migrations image, runtime. |
+
+Rules of thumb:
+
+- edited `.env` → `docker compose up -d` (recreates the container)
+- edited `config.example.yaml` → `docker compose up -d --build` (it is baked
+  into the image)
+- never put secrets in `config.example.yaml` — it is committed; use `${VAR}`
 
 ## Configuration
 
-All secrets live in `.env` and are injected into `config.example.yaml` through
-`${VAR}` expansion — nothing sensitive is committed.
+All secrets live in `.env` and are injected into `config.example.yaml`
+through `${VAR}` expansion — nothing sensitive is committed. Every variable
+is documented inline in [`.env.example`](./.env.example); every config field
+is documented inline in [`config.example.yaml`](./config.example.yaml).
 
 | Variable | Notes |
 |---|---|
+| `RPC_URL` (+ `RPC_URL_2`, `RPC_WS_URL`) | Execution/websocket endpoints. At least one `https` RPC is required; the app verifies contract code against it at startup. |
 | `SECRET_API_KEY` | **Required in release mode.** The session cookie is only HMAC-signed, so this key is the whole cost of forgery; the server refuses to start below 32 bytes. Generate your own: `openssl rand -base64 32` |
-| `RPC_URL`, `RPC_WS_URL`, … | Execution and websocket endpoints |
-| `GRAPHQL_URL` | IRIS subgraph endpoint |
-| `POSTGRES_*` | Database connection |
-| `API_ADDRESS` | Bind address, e.g. `0.0.0.0:8080` |
-
-The full list is in `.env.example`; the schema and every default are in
-`config.example.yaml`.
+| `GRAPHQL_URL` | IRIS subgraph endpoint (a public default is provided). |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DATABASE` | Database credentials; Compose derives the connection URL from them automatically. |
+| `APP_PORT` | Site port — host and container side at once. |
+| `ENV` | `prod` (release) or `dev` (verbose, live template reload). |
 
 ## Healthcheck
 
 `GET /healthz` → `200 ok`. Registered in every mode, including release, where
 the JSON `/v1` contract is not exposed. The Docker image ships a `HEALTHCHECK`
-against it.
+against it, on `${APP_PORT}`.
 
 ## Development
 
@@ -50,10 +83,16 @@ against it.
 make test    # go test ./...
 make lint    # go vet ./...
 make build   # go build with the build stamp injected
+make css     # rebuild static/app.css with the bundled Tailwind binary
 ```
 
 Templates and static assets are read from disk in dev and embedded in release,
 so view edits show up without a restart while `Mode != release`.
+
+Local containerized development uses `make dev`, which layers the private
+`compose.dev.yaml` overlay (forces `ENV=dev`, mounts `./config.dev.yaml`,
+`./views`, `./static` for live reload) on top of `compose.yaml`. Those two
+overlay files are part of the maintainer's checkout, not of this repository.
 
 ## Project layout
 

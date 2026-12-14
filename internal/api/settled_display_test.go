@@ -1,13 +1,5 @@
 package api
 
-// V7.2 — lifecycle marker ≠ risk.
-//
-// The ten pods below are the real rows of chain 1 that owe no venue debt.
-// Whatever their stored status says (six are "active", four are "overdue"),
-// the card must never call them OVERDUE: the marker is frozen at event time
-// and says nothing about risk. The mapping lives in statusLabel/statusTone —
-// the template layer — and never touches the database.
-
 import (
 	"context"
 	"net/http"
@@ -27,7 +19,6 @@ const (
 	debtUSDT   = "0xdac17f958d2ee523a2206206994597c13d831ec7"
 )
 
-// debtZeroPod is one real pod with debt = 0 and bond > 0.
 type debtZeroPod struct {
 	pod, status             string
 	collateral, collToken   string
@@ -36,7 +27,6 @@ type debtZeroPod struct {
 	maturity, overdue       int64
 }
 
-// debtZeroPods is the reference set: six active, four overdue, all settled.
 var debtZeroPods = []debtZeroPod{
 	{"0x09d8f45683690e2078fc374bf50823b809396055", "active",
 		"0", collWBTC, "0", debtUSDC, "51352", "0", "0", 1_796_957_195, 86_400},
@@ -60,7 +50,6 @@ var debtZeroPods = []debtZeroPod{
 		"782", collCbBTC, "0", debtUSDT, "9411", "0", "0", 1_795_522_607, 86_400},
 }
 
-// debtZeroCard builds the pod card for one of the rows above.
 func debtZeroCard(p debtZeroPod) *models.PodCard {
 	return &models.PodCard{
 		Pod: models.PodUpsert{
@@ -74,7 +63,6 @@ func debtZeroCard(p debtZeroPod) *models.PodCard {
 	}
 }
 
-// renderDebtZeroCard renders one card with the mainnet token table.
 func renderDebtZeroCard(t *testing.T, p debtZeroPod) string {
 	t.Helper()
 	srv := newTestServer(cardStore(debtZeroCard(p), nil), nil,
@@ -82,10 +70,6 @@ func renderDebtZeroCard(t *testing.T, p debtZeroPod) string {
 	return assertHTML(t, do(srv, "/pods/"+p.pod), http.StatusOK)
 }
 
-// between returns the slice of s from the first occurrence of start to the
-// next occurrence of end — used to scope an assertion to one block of the
-// page instead of the whole document (the card legitimately carries
-// OVERDUE RATE / OVERDUE WINDOW as passport field names).
 func between(s, start, end string) string {
 	i := strings.Index(s, start)
 	if i < 0 {
@@ -98,9 +82,6 @@ func between(s, start, end string) string {
 	return s
 }
 
-// TestNoDebtZeroPodIsRenderedOverdue is V7.2.1 + V7.2.4: not one of the ten
-// debt-free pods may show OVERDUE in its lifecycle line, whatever its stored
-// status is.
 func TestNoDebtZeroPodIsRenderedOverdue(t *testing.T) {
 	for _, p := range debtZeroPods {
 		t.Run(p.pod, func(t *testing.T) {
@@ -112,9 +93,11 @@ func TestNoDebtZeroPodIsRenderedOverdue(t *testing.T) {
 			r.NotContains(lifecycle, "OVERDUE",
 				"pod %s owes no venue debt — its lifecycle line must not read OVERDUE", p.pod)
 			r.Contains(lifecycle, "[ SETTLED", "pod %s must be labelled SETTLED", p.pod)
-			r.Contains(lifecycle, "[ DEBT 0 ]")
+			r.Contains(lifecycle, "[ DEBT 0 · INDEXED ]",
+				"the zero balance comes from the last indexed event and says so")
 
-			r.Contains(body, "— no venue debt")
+			r.Contains(body, "— debt 0 at last indexed event",
+				"an indexed balance must never be presented as a venue reading")
 			r.Contains(body, "PENDING WITHDRAWAL",
 				"pod %s must list what can be taken out", p.pod)
 			r.NotContains(body, "[ OVERDUE ]", "no overdue badge anywhere on the card")
@@ -122,10 +105,6 @@ func TestNoDebtZeroPodIsRenderedOverdue(t *testing.T) {
 	}
 }
 
-// TestRegistryNeverShowsOverdueForSettledPods: the same mapping applies to the
-// table, which is where a reader scans statuses in bulk. The assertion is
-// scoped to the tbody — the filter bar legitimately offers an [ OVERDUE ]
-// link.
 func TestRegistryNeverShowsOverdueForSettledPods(t *testing.T) {
 	r := require.New(t)
 	rows := make([]models.PodUpsert, 0, len(debtZeroPods))
@@ -147,7 +126,6 @@ func TestRegistryNeverShowsOverdueForSettledPods(t *testing.T) {
 	r.Contains(tbody, "bond_pending")
 }
 
-// findPod returns the reference row with the given prefix.
 func findPod(t *testing.T, prefix string) debtZeroPod {
 	t.Helper()
 	for _, p := range debtZeroPods {
@@ -159,14 +137,12 @@ func findPod(t *testing.T, prefix string) debtZeroPod {
 	return debtZeroPod{}
 }
 
-// TestCandidateListsEveryMemberOf2f3c is V7.2.2: 0x2f3c holds three members
-// (surplus, bond, collateral) and all three must be on the line.
 func TestCandidateListsEveryMemberOf2f3c(t *testing.T) {
 	r := require.New(t)
 	body := renderDebtZeroCard(t, findPod(t, "0x2f3c"))
 
 	r.Contains(body, "RESIDUAL DUST 389 787 545 wei + BOND 338 630 + "+
-		"COLLATERAL 0.00299967 wstETH — no venue debt",
+		"COLLATERAL 0.00299967 wstETH — debt 0 at last indexed event",
 		"the whole line, all three members joined with + (W2: collateral capped at 8 decimal places)")
 	r.Contains(body, "RESIDUAL DUST 389 787 545 wei")
 	r.Contains(body, "BOND 338 630")
@@ -176,8 +152,6 @@ func TestCandidateListsEveryMemberOf2f3c(t *testing.T) {
 	r.NotContains(body, "RESIDUAL FIXED LEG", "0x2f3c has no fixed leg left")
 }
 
-// TestCandidateShowsResidualFixedLegOf7bbc is V7.2.2: 0x7bbc owes nothing but
-// still carries a fixed leg — that member must be named, not swallowed.
 func TestCandidateShowsResidualFixedLegOf7bbc(t *testing.T) {
 	r := require.New(t)
 	body := renderDebtZeroCard(t, findPod(t, "0x7bbc"))
@@ -186,17 +160,15 @@ func TestCandidateShowsResidualFixedLegOf7bbc(t *testing.T) {
 	r.Contains(body, "BOND 33 721")
 	r.Contains(body, "COLLATERAL 0.00003008 WBTC")
 	r.Contains(body, "residual fixed leg · solver bond not withdrawn · withdrawable collateral")
-	r.Contains(body, "— no venue debt")
+	r.Contains(body, "— debt 0 at last indexed event")
 }
 
-// TestCandidateLineOfA384MatchesTheSpecification is the worked example of
-// V7.2.2: all three members on one line, then "— no venue debt".
 func TestCandidateLineOfA384MatchesTheSpecification(t *testing.T) {
 	r := require.New(t)
 	body := renderDebtZeroCard(t, findPod(t, "0xa384"))
 
 	r.Contains(body, "RESIDUAL DUST 50 081 836 wei + BOND 1 404 + "+
-		"COLLATERAL 0.00050790 wstETH — no venue debt")
+		"COLLATERAL 0.00050790 wstETH — debt 0 at last indexed event")
 	r.Contains(body, "residual dust · solver bond not withdrawn · withdrawable collateral")
 	r.Contains(body, "PENDING WITHDRAWAL")
 	r.Contains(body, "collateral 0.00050790 wstETH")
@@ -204,8 +176,6 @@ func TestCandidateLineOfA384MatchesTheSpecification(t *testing.T) {
 	r.Contains(body, "bond 0.001404 USDC")
 }
 
-// TestPendingWithdrawalListsRealPods is V7.2.3: the card carries what a
-// debt-free pod still holds, and nothing at all for a pod with venue debt.
 func TestPendingWithdrawalListsRealPods(t *testing.T) {
 	r := require.New(t)
 	handler := func() *MainHandler {

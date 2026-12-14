@@ -8,11 +8,8 @@ import (
 	"github.com/elishazesdev/irisscan/internal/config"
 )
 
-// wstETHMainnet is the collateral token of pod 0x6e13… (40 hex chars).
 const wstETHMainnet = "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0"
 
-// mainnetTokens is the tokens section of cmd/irisscan/config.mainnet.yaml —
-// the decimals map the production server builds api.Config.Tokens from.
 func mainnetTokens() []config.TokenConfig {
 	return []config.TokenConfig{
 		{Address: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2", Symbol: "WETH", Decimals: 18},
@@ -23,17 +20,6 @@ func mainnetTokens() []config.TokenConfig {
 	}
 }
 
-// TestPodCardSurplusRenderedWithTokenDecimals is the golden render of the
-// SURPLUS row with the real fixture from the field report:
-// surplus = 1301314835 (18 decimals), collateral = wstETH.
-//
-// It is the deterministic equivalent of
-//
-//	curl -s localhost:8080/pods/0x6e13… | grep -A2 SURPLUS
-//
-// (no server runs on the dev box), and it pins BOTH directions of the defect:
-// the value must be raw/10^decimals, and the 19-digit variant
-// (0.0000000001301314835) must never appear.
 func TestPodCardSurplusRenderedWithTokenDecimals(t *testing.T) {
 	card := samplePodCard(podA)
 	card.Pod.CollateralToken = wstETHMainnet
@@ -58,9 +44,6 @@ func TestPodCardSurplusRenderedWithTokenDecimals(t *testing.T) {
 	}
 }
 
-// TestEverySettlementAmountCarriesATicker: a number without a unit is a
-// screenshot lie — SURPLUS is in the collateral token, everything else in the
-// SETTLEMENT block is in the debt token.
 func TestEverySettlementAmountCarriesATicker(t *testing.T) {
 	card := samplePodCard(podA)
 	card.Pod.CollateralToken = wstETHMainnet
@@ -73,7 +56,7 @@ func TestEverySettlementAmountCarriesATicker(t *testing.T) {
 	body := assertHTML(t, do(srv, "/pods/"+podA), http.StatusOK)
 
 	for _, want := range []string{
-		"BOND REQUIREMENT", "RESIDUAL TO MATURITY", "NET AFTER FLOATING",
+		"BOND REQUIREMENT", "REMAINING FIXED INTEREST", "NET AFTER FLOATING",
 		"PERFORMANCE FEE", "SURPLUS FEE",
 		"SOLVER · DEBT", "FEE RECIPIENT · DEBT",
 		"SOLVER · COLLATERAL", "FEE RECIPIENT · COLLATERAL",
@@ -93,9 +76,6 @@ func TestEverySettlementAmountCarriesATicker(t *testing.T) {
 	}
 }
 
-// TestFormatUnitsFixtureValues pins calc.FormatUnits against the field
-// fixtures, so any future change to the amount path is caught here rather
-// than on a screenshot.
 func TestFormatUnitsFixtureValues(t *testing.T) {
 	for _, tc := range []struct {
 		raw  string
@@ -115,8 +95,6 @@ func TestFormatUnitsFixtureValues(t *testing.T) {
 	}
 }
 
-// addrOf returns a stable fake address per decimals so the table above can
-// drive the map without repeating literals.
 func addrOf(decimals int) string {
 	switch decimals {
 	case 6:

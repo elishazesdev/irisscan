@@ -47,9 +47,7 @@ func (h *PodsHandler) HandlePods(c *gin.Context) *ApiError {
 	for _, p := range items {
 		pods = append(pods, p.Pod)
 	}
-	// Two batched reads for the whole page: the last health snapshot (chain
-	// truth for bond_requirement and bond_hf) and the venue snapshot
-	// (venue_lltv / venue_hf). A failure degrades to null, never to a zero.
+
 	healthByPod, herr := h.store.PodHealthByPods(ctx, h.chainID, pods)
 	if herr != nil {
 		healthByPod = nil

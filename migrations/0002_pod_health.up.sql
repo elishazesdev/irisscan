@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS pod_health (
     venue_liquidated    boolean,
     candidate           boolean     NOT NULL DEFAULT false,
     candidate_reasons   text[],
+    bond_drawdown       numeric(78,0),
+    bond_hf             numeric(30,10),
     PRIMARY KEY (chain_id, pod, snapshot_at)
 );
 

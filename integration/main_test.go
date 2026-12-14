@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/joho/godotenv"
 	"github.com/stretchr/testify/require"
 )
 
@@ -46,6 +47,8 @@ func TestForkHarnessIsUsable(t *testing.T) {
 }
 
 func TestStateIsolation_DirtyMutations(t *testing.T) {
+	_ = godotenv.Load()
+
 	r := require.New(t)
 	testEnv := EnvChain.Anvil
 	testEnv.Isolate(t)

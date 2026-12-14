@@ -707,8 +707,6 @@ func (w *Worker) processBatch(
 		var bondDrawdown *string
 		if view.Drawdown != nil {
 			bondDrawdown = bigStrPtr(view.Drawdown)
-		} else if pos.BondRequirement.Sign() > 0 {
-			bondDrawdown = strPtr("0")
 		}
 
 		out.health = append(out.health, models.PodHealth{

@@ -79,12 +79,6 @@ api:
   server_name: "irisscan"
   secret_key: "test-only"
   enabled: false
-  address: "127.0.0.1:0"
 
 postgres:
-  host: 127.0.0.1
-  port: 5432
-  user: iris_test
-  password: ${POSTGRES_PASSWORD}
-  database: iris_db
-  ssl_mode: disable
+  dsn: "postgres://irisscan-user:replace-me@127.0.0.1:5432/irisscan-db?sslmode=disable&connect_timeout=10"

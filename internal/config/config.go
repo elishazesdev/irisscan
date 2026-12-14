@@ -21,15 +21,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// PostgresConfig holds the PostgreSQL connection settings (yaml key "postgres").
 type PostgresConfig struct {
-	Host           string `yaml:"host"`
-	Port           int    `yaml:"port"`
-	User           string `yaml:"user"`
-	Password       string `yaml:"password"`
-	Database       string `yaml:"database"`
-	SSLMode        string `yaml:"ssl_mode"`           // disable, require, verify-ca, verify-full
-	ConnectTimeout int    `yaml:"connection_timeout"` // seconds; 0 as default
+	DSN string `yaml:"dsn"`
 }
 
 // ForkConfig holds settings for the local mainnet fork used by the
@@ -144,10 +137,9 @@ type APIConfig struct {
 	// Enabled turns the HTTP server on. nil (key missing) → true (default in
 	// Parse); an explicit false → disabled. The pointer distinguishes "no key"
 	// from "false".
-	Enabled *bool `yaml:"enabled"`
-	// Address is the listen address; "" → 127.0.0.1:8080 (localhost only — for
-	// production behind a reverse proxy set 0.0.0.0:PORT).
-	Address string `yaml:"address"`
+	Enabled *bool  `yaml:"enabled"`
+	Port    string `yaml:"port"`
+	Host    string `yaml:"host"`
 	// RateLimitRPS is the per-IP token-bucket refill rate (x/time/rate).
 	// nil → 10 (default); an explicit 0 → rate limiting DISABLED.
 	RateLimitRPS *float64 `yaml:"rate_limit_rps"`
@@ -331,9 +323,14 @@ func Parse(raw []byte) (*Config, error) {
 		t := true
 		cfg.API.Enabled = &t
 	}
-	if cfg.API.Address == "" {
-		cfg.API.Address = "127.0.0.1:8080"
+
+	if len(cfg.API.Port) == 0 {
+		cfg.API.Port = "8080"
 	}
+	if len(cfg.API.Host) == 0 {
+		cfg.API.Host = "0.0.0.0"
+	}
+
 	if cfg.API.RateLimitRPS == nil {
 		v := 10.0
 		cfg.API.RateLimitRPS = &v
@@ -373,12 +370,19 @@ func Parse(raw []byte) (*Config, error) {
 		return nil, fmt.Errorf("expected ethereum mainnet (chain_id=1), got %d", cfg.Network.ChainId)
 	}
 
+	if len(cfg.Postgres.DSN) == 0 {
+		// fallback
+		dsn := os.Getenv("DATABASE_URL")
+		if len(dsn) != 0 {
+			cfg.Postgres.DSN = dsn
+		} else {
+			return nil, fmt.Errorf("postgres dsn is empty (DATABASE_URL env)")
+		}
+	}
+
 	return &cfg, nil
 }
 
-// validURLs drops blank entries (e.g. unset ${ENV} placeholders) and checks
-// that every remaining url uses one of the allowed schemes, so a websocket
-// endpoint never lands in the execution pool and vice versa.
 func validURLs(urls []string, field string, schemes ...string) ([]string, error) {
 	filtered := make([]string, 0, len(urls))
 	for _, raw := range urls {

@@ -1,3 +1,20 @@
+# IRIS SCAN — local Docker deploy (the PUBLIC preset).
+#
+#   1. cp .env.example .env    # then set the 3 required values in .env
+#   2. docker compose up -d --build
+#   3. open http://127.0.0.1:8080          (APP_PORT from .env)
+#
+# Nothing is bind-mounted: config.example.yaml is baked into the image at
+# build time and every ${VAR} inside it is expanded from ./.env when the
+# container starts, so this works from a clean git clone on any machine with
+# Docker Compose v2.
+#
+# Services: postgres (data persists in the pgdata volume) -> migrations
+# (applies migrations/*.sql, then exits) -> app (built from ./Dockerfile).
+#
+# Rebuild after editing config.example.yaml: docker compose up -d --build
+# Restart after editing .env only:          docker compose up -d
+
 name: irisscan
 
 services:
@@ -6,13 +23,15 @@ services:
     restart: unless-stopped
 
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env (cp .env.example .env)}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DATABASE:?Set POSTGRES_DATABASE in .env}
       TZ: UTC
 
+    # Host-only publish: 127.0.0.1:${POSTGRES_PORT} -> container 5432, for
+    # local psql/GUI clients. Loopback on purpose — never expose the DB.
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5434}:5434"
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
 
     volumes:
       - pgdata:/var/lib/postgresql
@@ -26,6 +45,19 @@ services:
 
     shm_size: "256mb"
     stop_grace_period: 30s
+
+  migrations:
+    build:
+      context: .
+      target: migrations
+    image: irisscan-migrations:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command:
+      - "-database=postgres://${POSTGRES_USER:?Set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DATABASE:?Set POSTGRES_DATABASE in .env}?sslmode=disable&connect_timeout=10&x-migrations-table=billing_schema_migrations"
+      - "up"
+    restart: "no"
 
   app:
     build:
@@ -43,15 +75,17 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
 
     env_file:
       - .env
 
-    ports:
-      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:?Set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DATABASE:?Set POSTGRES_DATABASE in .env}?sslmode=disable&connect_timeout=10
 
-    volumes:
-      - ./config.example.yaml:/app/config.yaml:ro
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:${APP_PORT:-8080}"
 
     command: ["-config", "/app/config.yaml", "-env", "prod"]
 

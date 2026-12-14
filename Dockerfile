@@ -1,8 +1,6 @@
 # syntax=docker/dockerfile:1
 FROM golang:1.27.5-alpine AS build
 
-# Build stamp injected into internal/buildinfo (page footer + /v1/status).
-# .git is dockerignored, so the host must pass them — see compose.yaml.
 ARG VERSION=dev
 ARG GIT_SHA=unknown
 ARG BUILT_AT=unknown
@@ -40,11 +38,22 @@ COPY --from=build --chown=app:app /out/irisscan /app/irisscan
 # AGPL-3.0 §5: the license text ships with the binary.
 COPY --from=build --chown=app:app /src/LICENSE /app/LICENSE
 
+COPY --from=build --chown=app:app /src/views /app/views
+COPY --from=build --chown=app:app /src/static /app/static
+COPY --from=build --chown=app:app /src/migrations /app/migrations
+ARG CONFIG_FILE=config.example.yaml
+COPY --from=build --chown=app:app /src/${CONFIG_FILE} /app/config.yaml
+
 USER app
 
-EXPOSE 8080
+ENV APP_PORT=8080
+EXPOSE ${APP_PORT}
 
-HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-  CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1
+HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
+  CMD wget -q -O /dev/null "http://127.0.0.1:${APP_PORT}/healthz" || exit 1
 
 ENTRYPOINT ["/app/irisscan"]
+
+FROM migrate/migrate:v4.18.1 AS migrations
+COPY --from=build /src/migrations /migrations
+ENTRYPOINT ["migrate", "-path=/migrations"]

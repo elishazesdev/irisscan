@@ -144,12 +144,6 @@ func quietLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(nopWriter{}, nil))
 }
 
-// newTestServer builds a Server on chain 1 with a quiet logger; an empty
-// Config gets the defaults the server requires (session name and key, gin test
-// mode) plus the default CORS origins. Tests that render HTML pass
-// Mode: ModeRelease so the templates come from the embedded irisscan.FS
-// (the dev loader reads views/ relative to the process cwd, which is this
-// package during `go test`).
 func newTestServer(store Store, oracle VenueIndices, cfg Config) *Server {
 	if cfg.CORSOrigins == nil {
 		cfg.CORSOrigins = []string{"*"}
@@ -443,22 +437,22 @@ func TestPodCard(t *testing.T) {
 			}
 			gotPod = pod
 			return &models.PodUpsert{
-				Pod:        pod,
-				Borrower:   strings.ToUpper(podB),
-				Status:     "active",
-				Debt:       "123",
-				Collateral: "456",
-				StateBlock: 300,
-				OpenedTx:   make([]byte, 32),
-			}, &models.PodHealth{
-				Pod:              pod,
-				Debt:             "123",
-				BondHealthFactor: nil, // → JSON null
-				VenueLiquidated:  nil, // → JSON null
-				Candidate:        true,
-				CandidateReasons: nil, // → [] not null
-				SnapshotAt:       time.Unix(1_700_000_000, 0).UTC(),
-			}, nil
+					Pod:        pod,
+					Borrower:   strings.ToUpper(podB),
+					Status:     "active",
+					Debt:       "123",
+					Collateral: "456",
+					StateBlock: 300,
+					OpenedTx:   make([]byte, 32),
+				}, &models.PodHealth{
+					Pod:              pod,
+					Debt:             "123",
+					BondHealthFactor: nil, // → JSON null
+					VenueLiquidated:  nil, // → JSON null
+					Candidate:        true,
+					CandidateReasons: nil, // → [] not null
+					SnapshotAt:       time.Unix(1_700_000_000, 0).UTC(),
+				}, nil
 		},
 	}
 	srv := newTestServer(store, nil, Config{})
@@ -855,8 +849,6 @@ func TestUnknownRoute(t *testing.T) {
 	}
 }
 
-// TestStoreErrorIsInternal proves the 500 contract: the fixed message, the
-// machine-readable code and no internals in the body (the cause goes to slog).
 func TestStoreErrorIsInternal(t *testing.T) {
 	store := &mockStore{
 		statusCounts: func(context.Context, int32) (models.StatusCounts, error) {
@@ -873,8 +865,6 @@ func TestStoreErrorIsInternal(t *testing.T) {
 	}
 }
 
-// TestStreamDisabled covers the SSE off switch: SSEInterval <= 0 answers 404
-// JSON before any stream header is set.
 func TestStreamDisabled(t *testing.T) {
 	srv := newTestServer(&mockStore{}, nil, Config{})
 	e := assertError(t, do(srv, "/v1/stream"), http.StatusNotFound, codeNotFound)
@@ -883,7 +873,6 @@ func TestStreamDisabled(t *testing.T) {
 	}
 }
 
-// assertHTML checks the status and the content type of an HTML response.
 func assertHTML(t *testing.T, rec *httptest.ResponseRecorder, status int) string {
 	t.Helper()
 	if rec.Code != status {
@@ -895,10 +884,6 @@ func assertHTML(t *testing.T, rec *httptest.ResponseRecorder, status int) string
 	return rec.Body.String()
 }
 
-// TestMainPageHTML renders the full overview page through c.HTML from the
-// embedded templates (release mode) and checks the page contract: the layout,
-// the static assets (stylesheet + the behaviour script the CSP-approved
-// interactions live in), the repository footer and the registry island.
 func TestMainPageHTML(t *testing.T) {
 	srv := newTestServer(&mockStore{}, nil, Config{Mode: string(ModeRelease)})
 	body := assertHTML(t, do(srv, "/"), http.StatusOK)
@@ -923,8 +908,6 @@ func TestMainPageHTML(t *testing.T) {
 	}
 }
 
-// TestHealthz: the deploy probe answers 200 in release mode too, where the
-// JSON /v1 contract is not registered at all.
 func TestHealthz(t *testing.T) {
 	srv := newTestServer(&mockStore{}, nil, Config{Mode: string(ModeRelease)})
 	rec := do(srv, "/healthz")
@@ -936,9 +919,6 @@ func TestHealthz(t *testing.T) {
 	}
 }
 
-// TestNotFoundPageHTML: a browser navigation to an unknown path gets the 404
-// screen in the site style; a client that did not ask for text/html keeps the
-// JSON error contract.
 func TestNotFoundPageHTML(t *testing.T) {
 	srv := newTestServer(&mockStore{}, nil, Config{Mode: string(ModeRelease)})
 
@@ -959,8 +939,6 @@ func TestNotFoundPageHTML(t *testing.T) {
 	}
 }
 
-// TestRegistryPartialHTML covers an HTMX swap endpoint: 200 + text/html with
-// the partial markup (no layout around it).
 func TestRegistryPartialHTML(t *testing.T) {
 	srv := newTestServer(&mockStore{}, nil, Config{Mode: string(ModeRelease)})
 	body := assertHTML(t, do(srv, "/partials/registry?status=active"), http.StatusOK)
@@ -972,10 +950,6 @@ func TestRegistryPartialHTML(t *testing.T) {
 	}
 }
 
-// TestRegistryRowRoutesToCardHTML pins the registry row contract: a click
-// routes to the pod card (/pods/:addr) through data-href + a native anchor in
-// the pod cell, and addresses render as the {{addr}} tag (full value in
-// data-copy) that static/js/app.js copies on either mouse button.
 func TestRegistryRowRoutesToCardHTML(t *testing.T) {
 	store := &mockStore{
 		listPods: func(_ context.Context, _ int32, _ string, _ int, _ bool, _ int64, _ string) ([]models.PodUpsert, bool, error) {
@@ -1005,11 +979,6 @@ func TestRegistryRowRoutesToCardHTML(t *testing.T) {
 	}
 }
 
-// TestRegistryAmountsHTML pins the amount cells of the pod table: the row
-// carries the RAW on-chain integers and the template is the only place that
-// divides by 10^decimals. Grouping the value in buildRegistry fed
-// "12,345,000,000" into FormatUnits and printed "12,B USDC". Both cells render
-// the same pattern: asset, then the capped amount.
 func TestRegistryAmountsHTML(t *testing.T) {
 	store := &mockStore{
 		listPods: func(_ context.Context, _ int32, _ string, _ int, _ bool, _ int64, _ string) ([]models.PodUpsert, bool, error) {
@@ -1040,8 +1009,6 @@ func TestRegistryAmountsHTML(t *testing.T) {
 	}
 }
 
-// samplePodCard builds a representative card: the snapshot, the computed
-// analytics and one balanced two-line posting (the shape the journal renders).
 func samplePodCard(pod string) *models.PodCard {
 	venue := int16(1)
 	now := time.Date(2026, 11, 28, 15, 4, 0, 0, time.UTC)
@@ -1113,8 +1080,6 @@ func samplePodCard(pod string) *models.PodCard {
 	}
 }
 
-// mockOracle is a function-backed VenueIndices, the way mockStore is a
-// function-backed Store: a test sets only the case it exercises.
 type mockOracle struct {
 	fresh func(ctx context.Context, row models.PodUpsert) (*big.Int, *big.Int, int64, bool)
 }
@@ -1126,8 +1091,6 @@ func (m *mockOracle) FreshIndices(ctx context.Context, row models.PodUpsert) (*b
 	return m.fresh(ctx, row)
 }
 
-// cardStore wires a mock for the loan card: the card itself plus the event
-// timeline of the pod.
 func cardStore(card *models.PodCard, events []models.EventRow) *mockStore {
 	return &mockStore{
 		podByIdFull: func(_ context.Context, _ int32, _ string) (*models.PodCard, error) {
@@ -1139,10 +1102,6 @@ func cardStore(card *models.PodCard, events []models.EventRow) *mockStore {
 	}
 }
 
-// TestPodCardHTML covers the happy path of GET /pods/:addr: the page renders
-// the meta, settlement, events and the journal — in the general-journal form
-// (account code, DEBIT/CREDIT columns, per-entry totals). It joins the live
-// zone for the RAIL only, so a tick can never replace the card body.
 func TestPodCardHTML(t *testing.T) {
 	store := cardStore(samplePodCard(podA), []models.EventRow{{
 		BlockNumber: 26383119, LogIndex: 263, Pod: podA, Kind: "Take", Timestamp: 1_794_000_000,
@@ -1177,10 +1136,6 @@ func TestPodCardHTML(t *testing.T) {
 	}
 }
 
-// TestPodCardJournalIsBounded: pod_entries is append-only, so a journal
-// rendered in full would grow the page for the whole life of the loan. The card
-// renders only the newest window of it and still reports the full size in the
-// header — the oldest postings fall out, the newest ones stay.
 func TestPodCardJournalIsBounded(t *testing.T) {
 	card := samplePodCard(podA)
 	const total = podCardPostingsLimit + 70
@@ -1226,10 +1181,6 @@ func TestPodCardJournalIsBounded(t *testing.T) {
 	}
 }
 
-// TestPodCardRiskLabels: the card must name the two thresholds apart —
-// BOND LLTV (solver bond, 90%) and VENUE LLTV (collateral, from the venue
-// snapshot) — and show VENUE HF / BOND HF / BOND DRAWDOWN as separate rows.
-// A missing snapshot renders "—" + "venue state not sampled", never 0.
 func TestPodCardRiskLabels(t *testing.T) {
 	lltv := "860000000000000000"
 	lltvSource := "market_data"
@@ -1272,19 +1223,19 @@ func TestPodCardRiskLabels(t *testing.T) {
 		t.Error("a bare LLTV label must not survive: it is ambiguous between bond and venue")
 	}
 
-	// No snapshot → "—" + the explicit reason, never a zero.
+	// No row → the explicit "no snapshot" state, never a number and never a
+	// claim that the venue was merely "not sampled".
 	store2 := cardStore(samplePodCard(podA), nil)
 	srv2 := newTestServer(store2, nil, Config{Mode: string(ModeRelease)})
 	body2 := assertHTML(t, do(srv2, "/pods/"+podA), http.StatusOK)
-	if !strings.Contains(body2, "venue state not sampled") {
+	if !strings.Contains(body2, "No venue snapshot available") {
 		t.Error("a missing venue snapshot must say so instead of rendering a number")
+	}
+	if strings.Contains(body2, "venue state not sampled") {
+		t.Error("an empty field must not be reported as an unsampled venue")
 	}
 }
 
-// TestPodCardVenueIndicesHTML: the card renders what the venue oracle read —
-// and nothing else. Three states are covered: a successful read shows the raw
-// indices and the block they came from, a failed read shows "—" (never a
-// number), and a server with no oracle says so instead of pretending.
 func TestPodCardVenueIndicesHTML(t *testing.T) {
 	const (
 		freshColl = "2050000000000000000000000000"
@@ -1304,27 +1255,38 @@ func TestPodCardVenueIndicesHTML(t *testing.T) {
 		srv := newTestServer(store, oracle, Config{Mode: string(ModeRelease)})
 		body := assertHTML(t, do(srv, "/pods/"+podA), http.StatusOK)
 
-		for _, want := range []string{"VENUE INDICES · NOW", freshColl, freshDebt, "AT #"} {
+		for _, want := range []string{"VENUE INDICES", freshColl, freshDebt, "AT BLOCK #"} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("body is missing %q", want)
 			}
 		}
-		if strings.Contains(body, "ORACLE NOT WIRED") {
-			t.Fatal("a wired oracle must not render the not-wired marker")
+		for _, unwanted := range []string{"NOT CONFIGURED", "UNAVAILABLE"} {
+			if strings.Contains(body, unwanted) {
+				t.Fatalf("a successful read must not render %q", unwanted)
+			}
 		}
 	})
 
-	t.Run("failed read renders an em dash", func(t *testing.T) {
+	t.Run("failed read is unavailable, not not-configured", func(t *testing.T) {
 		oracle := &mockOracle{fresh: func(context.Context, models.PodUpsert) (*big.Int, *big.Int, int64, bool) {
 			return nil, nil, 0, false // the reader could not get a value
 		}}
 		srv := newTestServer(store, oracle, Config{Mode: string(ModeRelease)})
 		body := assertHTML(t, do(srv, "/pods/"+podA), http.StatusOK)
 
-		if !strings.Contains(body, "VENUE INDICES · NOW") {
+		if !strings.Contains(body, "VENUE INDICES") {
 			t.Fatal("the block must still render when the read fails")
 		}
-		for _, unwanted := range []string{freshColl, freshDebt, "ORACLE NOT WIRED"} {
+		if !strings.Contains(body, "UNAVAILABLE") {
+			t.Fatal("a failed read of a configured oracle must say UNAVAILABLE")
+		}
+		if strings.Contains(body, "NOT CONFIGURED") {
+			t.Fatal("a wired oracle must not be reported as not configured")
+		}
+		if strings.Contains(body, "AT BLOCK #") {
+			t.Fatal("a failed read must not claim a block")
+		}
+		for _, unwanted := range []string{freshColl, freshDebt} {
 			if strings.Contains(body, unwanted) {
 				t.Fatalf("body must not contain %q: nothing was read", unwanted)
 			}
@@ -1334,8 +1296,11 @@ func TestPodCardVenueIndicesHTML(t *testing.T) {
 	t.Run("no oracle wired", func(t *testing.T) {
 		srv := newTestServer(store, nil, Config{Mode: string(ModeRelease)})
 		body := assertHTML(t, do(srv, "/pods/"+podA), http.StatusOK)
-		if !strings.Contains(body, "ORACLE NOT WIRED") {
+		if !strings.Contains(body, "NOT CONFIGURED") {
 			t.Fatal("a nil oracle must say so instead of rendering numbers")
+		}
+		if strings.Contains(body, "UNAVAILABLE") {
+			t.Fatal("nothing was attempted, so nothing failed either")
 		}
 		if strings.Contains(body, freshColl) {
 			t.Fatal("no oracle means no fresh index — never a placeholder")
@@ -1343,8 +1308,6 @@ func TestPodCardVenueIndicesHTML(t *testing.T) {
 	})
 }
 
-// TestPodCardNotFoundHTML: an unknown pod is a page state, not a failure —
-// the card template owns the text and the handler answers 404 with it.
 func TestPodCardNotFoundHTML(t *testing.T) {
 	srv := newTestServer(&mockStore{
 		podByIdFull: func(_ context.Context, _ int32, _ string) (*models.PodCard, error) {
@@ -1361,8 +1324,6 @@ func TestPodCardNotFoundHTML(t *testing.T) {
 	}
 }
 
-// TestPodCardAnalyticsPendingHTML: a pod the analytics layer has not reached
-// yet says so instead of rendering zeros as if they were data.
 func TestPodCardAnalyticsPendingHTML(t *testing.T) {
 	card := samplePodCard(podA)
 	card.HasAnalytics = false
@@ -1382,9 +1343,6 @@ func TestPodCardAnalyticsPendingHTML(t *testing.T) {
 	}
 }
 
-// TestPodCardSystemErrorHTML: a store failure is classified by the error
-// mapper and rendered on the dedicated system-error page — the handler never
-// formats it, and the answer is HTML, not the JSON contract.
 func TestPodCardSystemErrorHTML(t *testing.T) {
 	srv := newTestServer(&mockStore{
 		podByIdFull: func(_ context.Context, _ int32, _ string) (*models.PodCard, error) {
@@ -1401,8 +1359,6 @@ func TestPodCardSystemErrorHTML(t *testing.T) {
 	}
 }
 
-// TestPodCardInvalidAddressHTML: a malformed address is rejected on the HTML
-// path too (400 + the error screen), not with the JSON contract.
 func TestPodCardInvalidAddressHTML(t *testing.T) {
 	srv := newTestServer(&mockStore{}, nil, Config{Mode: string(ModeRelease)})
 	body := assertHTML(t, do(srv, "/pods/notanaddress"), http.StatusBadRequest)
@@ -1411,8 +1367,6 @@ func TestPodCardInvalidAddressHTML(t *testing.T) {
 	}
 }
 
-// TestHTMLErrorPage proves the wrapper's HTML branch: a rejected query on an
-// HTML route answers with the error page (400 + text/html), not with JSON.
 func TestHTMLErrorPage(t *testing.T) {
 	srv := newTestServer(&mockStore{}, nil, Config{Mode: string(ModeRelease)})
 	body := assertHTML(t, do(srv, "/?status=bogus"), http.StatusBadRequest)
@@ -1421,10 +1375,6 @@ func TestHTMLErrorPage(t *testing.T) {
 	}
 }
 
-// TestTemplateFailureFallsBackToJSON covers the render failure path: in dev
-// the loader reads views/ relative to the process cwd, which does not exist
-// during `go test`, so the render fails and must answer with the JSON error
-// contract instead of a half-rendered page (or an empty 200).
 func TestTemplateFailureFallsBackToJSON(t *testing.T) {
 	srv := newTestServer(&mockStore{}, nil, Config{}) // Mode "test" → dev (disk) loader
 	e := assertError(t, do(srv, "/"), http.StatusInternalServerError, codeInternal)

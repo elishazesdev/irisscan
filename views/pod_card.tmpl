@@ -1,5 +1,10 @@
 <!-- Loan card — GET /pods/:addr. .error renders the "not found" state in
-     place; .Card is *PodCardView (see podCardBase/buildPodCard). -->
+     place; .Card is *PodCardView (see podCardBase/buildPodCard).
+
+     Every optional source (venue_state_latest, pod_health, the venue oracle,
+     the snapshot history) is read independently and arrives here already
+     shaped: a display text, a provenance line and a stale flag. The template
+     lays those out and never guesses what an empty string means. -->
 
 {{if .error}}
 <div class="corner-brackets mx-auto max-w-xl border border-neutral-800 bg-neutral-900 p-8">
@@ -21,20 +26,36 @@
     <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span class="text-neutral-400">LIFECYCLE</span>
       <span class="{{statusTone .Status .ExposureState}}">[ {{statusLabel .Status .ExposureState}} ]</span>
-      {{if .DebtZero}}<span class="text-neutral-400">[ DEBT 0 ]</span>{{end}}
+      {{if .DebtZero}}<span class="text-neutral-400" title="Balance of the last indexed event — not a venue reading">[ DEBT 0 · INDEXED ]</span>{{end}}
       <span class="text-neutral-400">EXPOSURE</span>
-      {{if eq .ExposureState "debt_outstanding"}}<span class="text-red-400">[ DEBT OUTSTANDING ]</span>
-      {{else if eq .ExposureState "bond_pending"}}<span class="text-amber-400">[ BOND PENDING ]</span>
-      {{else if eq .ExposureState "dust_only"}}<span class="text-neutral-400">[ DUST ONLY ]</span>
-      {{else}}<span class="text-neutral-400">[ RESOLVED ]</span>{{end}}
+      <span class="{{.Exposure.Tone}}">{{.Exposure.Label}}</span>
     </span>
   </div>
 
-  <!-- CANDIDATE: every non-zero guard member, with its caption. -->
-  <div class="border-b border-neutral-800 px-4 py-2 text-xs">
-    <span class="text-[10px] tracking-widest text-neutral-400">CANDIDATE</span>
+  <!-- LIQUIDATION CANDIDATE: the health slice's own detector flag and its
+       reasons, pinned to that slice's provenance. Guard members and pending
+       withdrawals live in the block below and never decide candidacy; the
+       ABSENCE of a slice is not an answer and is never read as "not a
+       candidate". -->
+  <div id="candidate" class="border-b border-neutral-800 px-4 py-2 text-xs">
+    <span class="text-[10px] tracking-widest text-neutral-400">LIQUIDATION CANDIDATE</span>
+    {{if .Candidate.Badge}}<span class="ml-3 {{.Candidate.Tone}}">{{.Candidate.Badge}}</span>{{end}}
+    {{if .Candidate.Text}}<span class="ml-3 {{.Candidate.Tone}}">{{.Candidate.Text}}</span>{{end}}
+    {{if .Candidate.Reasons}}
+    <div class="ml-3 mt-1 text-[11px] tracking-widest text-red-400">WHY · {{range $i, $r := .Candidate.Reasons}}{{if $i}} · {{end}}{{$r}}{{end}}</div>
+    {{end}}
+    {{if .Bond.Sampled.Label}}
+    <div class="ml-3 mt-1 text-[10px] text-neutral-400">{{.Bond.Sampled.Label}}{{if .Bond.Sampled.Stale}} · <span class="text-amber-400">Stale snapshot</span>{{end}}</div>
+    {{end}}
+  </div>
+
+  <!-- OUTSTANDING BALANCES: what the LAST INDEXED EVENT still carries open.
+       An indexed balance, labelled as one — it is not a current venue
+       reading and it says nothing about candidacy. -->
+  <div id="guard" class="border-b border-neutral-800 px-4 py-2 text-xs">
+    <span class="text-[10px] tracking-widest text-neutral-400">OUTSTANDING BALANCES · LAST INDEXED EVENT</span>
     {{if .Guard}}
-    <div class="ml-3 mt-1 tabular text-white">{{range $i, $g := .Guard}}{{if $i}} + {{end}}{{$g.Label}} {{$g.Value}}{{end}}{{if .DebtZero}} — no venue debt{{end}}</div>
+    <div class="ml-3 mt-1 tabular text-white">{{range $i, $g := .Guard}}{{if $i}} + {{end}}{{$g.Label}} {{$g.Value}}{{end}}{{if .DebtZero}} — debt 0 at last indexed event{{end}}</div>
     <div class="ml-3 text-[11px] text-neutral-400">{{range $i, $g := .Guard}}{{if $i}} · {{end}}{{$g.Caption}}{{end}}</div>
     {{if .PendingWithdrawal}}
     <div class="ml-3 mt-2 text-[10px] tracking-widest text-neutral-400">PENDING WITHDRAWAL</div>
@@ -50,8 +71,10 @@
     <!-- ============================ LEFT COLUMN ============================ -->
     <div class="space-y-4">
 
-      <!-- META: the indexed snapshot — passport terms and balances. -->
-      <div class="border border-neutral-800 bg-neutral-900">
+      <!-- META: the indexed passport — static terms of the loan. Balances
+           have their own block below: they belong to the last indexed event,
+           not to "now". -->
+      <div id="meta" class="border border-neutral-800 bg-neutral-900">
         <div class="border-b border-neutral-800 px-3 py-2 text-[10px] tracking-widest text-neutral-400">META</div>
         <div class="grid grid-cols-1 gap-x-6 gap-y-1 p-3 text-xs md:grid-cols-2">
 
@@ -60,19 +83,24 @@
           <div class="flex justify-between gap-4"><span class="text-neutral-400">SOLVER</span><span class="tabular">{{addr .Meta.Solver}}</span></div>
           <div class="flex justify-between gap-4"><span class="text-neutral-400">PAIR</span><span>{{.Meta.Pair}}</span></div>
           <div class="flex justify-between gap-4"><span class="text-neutral-400">VENUE</span><span class="tabular">{{.Meta.VenueID}}</span></div>
-          <div class="flex justify-between gap-4"><span class="text-neutral-400">FIXED RATE</span><span class="tabular">{{wadPercent .Meta.FixedRate}}%</span></div>
-          <div class="flex justify-between gap-4"><span class="text-neutral-400">OVERDUE RATE</span><span class="tabular">{{wadPercent .Meta.OverdueRate}}%</span></div>
-          <div class="flex justify-between gap-4"><span class="text-neutral-400" title="solver bond liquidation threshold">BOND LLTV</span><span class="tabular">{{wadPercent .Meta.LLTV}}%</span></div>
-          <div class="flex justify-between gap-4"><span class="text-neutral-400" title="collateral liquidation threshold on venue {{.Meta.VenueID}}">VENUE LLTV</span><span class="tabular">{{if .VenueLltv}}{{wadPercent .VenueLltv}}%{{else}}—{{end}}</span></div>
-          {{if not .VenueLltv}}<div class="text-[10px] text-neutral-400 md:col-span-2">venue state not sampled{{if .VenueLltvSource}} · {{.VenueLltvSource}}{{end}}</div>{{end}}
-          <div class="flex justify-between gap-4"><span class="text-neutral-400">FEE</span><span class="tabular">{{wadPercent .Meta.Fee}}%</span></div>
+          <div class="flex justify-between gap-4"><span class="text-neutral-400">FIXED RATE</span><span class="tabular">{{wadPct .Meta.FixedRate}}</span></div>
+          <div class="flex justify-between gap-4"><span class="text-neutral-400">OVERDUE RATE</span><span class="tabular">{{wadPct .Meta.OverdueRate}}</span></div>
+          <div class="flex justify-between gap-4"><span class="text-neutral-400" title="solver bond liquidation threshold">BOND LLTV</span><span class="tabular">{{wadPct .Meta.LLTV}}</span></div>
+          <div class="flex justify-between gap-4"><span class="text-neutral-400">FEE</span><span class="tabular">{{wadPct .Meta.Fee}}</span></div>
           <div class="flex justify-between gap-4"><span class="text-neutral-400">MATURITY</span><span class="tabular">{{fmtTime .Meta.Maturity}}</span></div>
           <div class="flex justify-between gap-4"><span class="text-neutral-400">DURATION</span><span class="tabular">{{fmtDur .Meta.Duration}}</span></div>
           <div class="flex justify-between gap-4"><span class="text-neutral-400">OVERDUE WINDOW</span><span class="tabular">{{fmtDur .Meta.OverduePeriod}}</span></div>
           <div class="flex justify-between gap-4"><span class="text-neutral-400">OPENED</span><span class="tabular">#{{thousands .Meta.OpenedBlock}}</span></div>
           <div class="flex justify-between gap-4 md:col-span-2"><span class="text-neutral-400">OPENED TX</span><span class="tabular text-neutral-400">{{addr .Meta.OpenedTx}}</span></div>
+        </div>
+      </div>
 
-          <div class="mb-1 mt-2 text-[10px] tracking-widest text-neutral-400 md:col-span-2">BALANCE · LAST INDEXED EVENT</div>
+      <!-- BALANCES: the state left by the LAST INDEXED EVENT — explicitly not
+           the current state. The venue's own sampled numbers are in VENUE &
+           BOND RISK, the oracle read is in VENUE INDICES. -->
+      <div id="balances" class="border border-neutral-800 bg-neutral-900">
+        <div class="border-b border-neutral-800 px-3 py-2 text-[10px] tracking-widest text-neutral-400">BALANCES · LAST INDEXED EVENT</div>
+        <div class="grid grid-cols-1 gap-x-6 gap-y-1 p-3 text-xs md:grid-cols-2">
           <div class="flex justify-between gap-4"><span class="text-neutral-400">COLLATERAL</span><span class="tabular">{{amountWithTicker .Meta.Collateral .Meta.CollateralToken}}</span></div>
           <div class="flex justify-between gap-4"><span class="text-neutral-400">DEBT</span><span class="tabular">{{amountWithTicker .Meta.Debt .Meta.DebtToken}}</span></div>
           <div class="flex justify-between gap-4"><span class="text-neutral-400">BOND</span><span class="tabular">{{amountWithTicker .Meta.Bond .Meta.DebtToken}}</span></div>
@@ -87,48 +115,96 @@
         </div>
       </div>
 
-      <!-- SETTLEMENT: pod_analytics, absent until the replay reaches this
-           pod. VENUE/BOND come from the health worker and render regardless. -->
-      <div class="border border-neutral-800 bg-neutral-900">
-        <div class="flex justify-between border-b border-neutral-800 px-3 py-2 text-[10px] tracking-widest text-neutral-400">
-          <span>SETTLEMENT</span>
-          {{if .Settlement}}<span class="text-neutral-400">AS OF {{fmtTime .Meta.LastUpdate}}</span>{{end}}
+      <!-- VENUE & BOND RISK: two sources sampled independently, each with its
+           own provenance line and its own stale flag. Neither is dated from
+           Meta, Settlement, the SSE rail or Observation, and one stale side
+           never marks the fresh one. -->
+      <div id="risk" class="border border-neutral-800 bg-neutral-900">
+        <div class="border-b border-neutral-800 px-3 py-2 text-[10px] tracking-widest text-neutral-400">VENUE & BOND RISK</div>
+
+        <div id="risk-venue" class="grid grid-cols-1 gap-x-6 gap-y-1 p-3 text-xs md:grid-cols-2">
+          <div class="mb-1 text-[10px] tracking-widest text-neutral-400 md:col-span-2">VENUE · venue_state_latest{{if .Venue.Venue}} · VENUE {{.Venue.Venue}}{{end}}</div>
+
+          <div class="flex justify-between gap-4">
+            <span class="text-neutral-400"
+                  title="Collateral value adjusted by the venue liquidation threshold, divided by venue debt">
+              VENUE HF
+            </span>
+            <span class="tabular">{{.Venue.HF}}</span>
+          </div>
+
+          <div class="flex justify-between gap-4">
+            <span class="text-neutral-400"
+                  title="Collateral liquidation threshold of the venue this snapshot was taken for">
+              VENUE LLTV
+            </span>
+            <span class="tabular">{{.Venue.Lltv}}</span>
+          </div>
+
+          {{if .Venue.LltvSource}}<div class="text-[10px] text-neutral-400 md:col-span-2">LLTV source · {{.Venue.LltvSource}}</div>{{end}}
+          {{if .Venue.Note}}<div class="text-[10px] text-amber-400 md:col-span-2">{{.Venue.Note}}</div>{{end}}
+          {{if .Venue.Sampled.Label}}
+          <div class="text-[10px] text-neutral-400 md:col-span-2">{{.Venue.Sampled.Label}}{{if .Venue.Sampled.Stale}} · <span class="text-amber-400">Stale snapshot</span>{{end}}</div>
+          {{end}}
         </div>
 
-        <div class="grid grid-cols-1 gap-x-6 gap-y-1 p-3 text-xs md:grid-cols-2">
-          <div class="mb-1 text-[10px] tracking-widest text-neutral-400 md:col-span-2">VENUE &amp; BOND RISK</div>
-          <div class="flex justify-between gap-4"><span class="text-neutral-400" title="collateral value × lltv over venue debt">VENUE HF</span><span class="tabular">{{if .VenueHF}}{{wadRatio .VenueHF}}{{else}}—{{end}}</span></div>
-          <div class="flex justify-between gap-4"><span class="text-neutral-400" title="bondLltv / drawdown">BOND HF</span><span class="tabular">{{if .BondHF}}{{.BondHF}}{{else}}—{{end}}</span></div>
-          <div class="flex justify-between gap-4"><span class="text-neutral-400" title="ceil(max(0, floating − fixed) × 1e18 / bond)">BOND DRAWDOWN</span><span class="tabular">{{if .BondDrawdown}}{{wadPercent .BondDrawdown}}%{{else}}—{{end}}</span></div>
-          {{if not .VenueHF}}<div class="text-[10px] text-neutral-400 md:col-span-2">venue state not sampled</div>{{end}}
+        <div id="risk-bond" class="grid grid-cols-1 gap-x-6 gap-y-1 border-t border-neutral-800 p-3 text-xs md:grid-cols-2">
+          <div class="mb-1 text-[10px] tracking-widest text-neutral-400 md:col-span-2">BOND · pod_health</div>
+
+          <div class="flex justify-between gap-4">
+            <span class="text-neutral-400"
+                  title="The bond liquidation threshold divided by the measured drawdown">
+              BOND HF
+            </span>
+            <span class="tabular">{{.Bond.HF}}</span>
+          </div>
+
+          <div class="flex justify-between gap-4">
+            <span class="text-neutral-400"
+                  title="Accumulated floating interest above fixed interest, as a share of the solver’s bond">
+              BOND DRAWDOWN
+            </span>
+            <span class="tabular">{{.Bond.Drawdown}}</span>
+          </div>
+
+          {{if .Bond.Sampled.Label}}
+          <div class="text-[10px] text-neutral-400 md:col-span-2">{{.Bond.Sampled.Label}}{{if .Bond.Sampled.Stale}} · <span class="text-amber-400">Stale snapshot</span>{{end}}</div>
+          {{end}}
+        </div>
+      </div>
+
+      <!-- SETTLEMENT ESTIMATE: pod_analytics — the ledger replayed from the
+           event stream, pinned to the block that replay reached. It is an
+           estimate of a close, not a live reading, so it carries its own
+           replay block instead of a borrowed timestamp. -->
+      <div id="settlement" class="border border-neutral-800 bg-neutral-900">
+        <div class="flex justify-between border-b border-neutral-800 px-3 py-2 text-[10px] tracking-widest text-neutral-400">
+          <span>SETTLEMENT ESTIMATE</span>
+          {{if .Settlement}}<span class="text-neutral-400">REPLAYED TO BLOCK #{{thousands .Settlement.StateBlock}}</span>{{end}}
         </div>
 
         {{if .Settlement}}
-        <div class="grid grid-cols-1 gap-x-6 gap-y-1 border-t border-neutral-800 p-3 text-xs md:grid-cols-2">
+        <div class="grid grid-cols-1 gap-x-6 gap-y-1 p-3 text-xs md:grid-cols-2">
           <div class="flex justify-between gap-4"><span class="text-neutral-400">BOND REQUIREMENT</span><span class="tabular">{{amountWithTicker .Settlement.BondRequirement .Meta.DebtToken}}</span></div>
-          <div class="flex justify-between gap-4"><span class="text-neutral-400">BOND</span>
-            {{if .Settlement.BondHealthy}}<span class="text-emerald-400">[ HEALTHY ]</span>{{else}}<span class="text-red-400">[ IN DRAWDOWN ]</span>{{end}}
-          </div>
-          <div class="flex justify-between gap-4"><span class="text-neutral-400">RESIDUAL TO MATURITY</span><span class="tabular">{{amountWithTicker .Settlement.Residual .Meta.DebtToken}}</span></div>
+          <div class="flex justify-between gap-4"><span class="text-neutral-400" title="Fixed interest still due through maturity — what is left of the fixed leg, not the full cost of closing">REMAINING FIXED INTEREST</span><span class="tabular">{{amountWithTicker .Settlement.Residual .Meta.DebtToken}}</span></div>
           <div class="flex justify-between gap-4"><span class="text-neutral-400">NET AFTER FLOATING</span><span class="tabular">{{amountWithTicker .Settlement.Net .Meta.DebtToken}}</span></div>
           <div class="flex justify-between gap-4"><span class="text-neutral-400">PERFORMANCE FEE</span><span class="tabular">{{amountWithTicker .Settlement.PerformanceFee .Meta.DebtToken}}</span></div>
           <div class="flex justify-between gap-4"><span class="text-neutral-400">SURPLUS FEE</span><span class="tabular">{{amountWithTicker .Settlement.SurplusFee .Meta.CollateralToken}}</span></div>
 
-          <div class="mb-1 mt-2 text-[10px] tracking-widest text-neutral-400 md:col-span-2">WHO GETS WHAT ON CLOSE</div>
+          <div class="mb-1 mt-2 text-[10px] tracking-widest text-neutral-400 md:col-span-2">WHO GETS WHAT ON CLOSE · ESTIMATE</div>
           <div class="flex justify-between gap-4"><span class="text-neutral-400">SOLVER · DEBT</span><span class="tabular">{{amountWithTicker .Settlement.ClaimSolverDebt .Meta.DebtToken}}</span></div>
           <div class="flex justify-between gap-4"><span class="text-neutral-400">FEE RECIPIENT · DEBT</span><span class="tabular">{{amountWithTicker .Settlement.ClaimFeeDebt .Meta.DebtToken}}</span></div>
           <div class="flex justify-between gap-4"><span class="text-neutral-400">SOLVER · COLLATERAL</span><span class="tabular">{{amountWithTicker .Settlement.ClaimSolverCollateral .Meta.CollateralToken}}</span></div>
           <div class="flex justify-between gap-4"><span class="text-neutral-400">FEE RECIPIENT · COLLATERAL</span><span class="tabular">{{amountWithTicker .Settlement.ClaimFeeCollateral .Meta.CollateralToken}}</span></div>
           <div class="flex justify-between gap-4"><span class="text-neutral-400">POSTINGS</span><span class="tabular">{{.Settlement.EntryCount}}</span></div>
-          <div class="flex justify-between gap-4"><span class="text-neutral-400">REPLAYED TO BLOCK</span><span class="tabular">#{{thousands .Settlement.StateBlock}}</span></div>
         </div>
         {{else}}
         <div class="p-3">
           <div class="text-xs tracking-widest text-white">ANALYTICS NOT COMPUTED YET</div>
           <p class="mt-1 text-xs leading-relaxed text-neutral-400">
-            The replay batch has not reached this pod. Settlement metrics and the
-            journal appear within a few seconds of the next analytics window —
-            no numbers are shown here on purpose.
+            The replay batch has not reached this pod yet. Settlement metrics
+            and the journal appear once an analytics window covers it — no
+            numbers are shown here on purpose.
           </p>
         </div>
         {{end}}
@@ -217,43 +293,55 @@
         {{end}}
       </div>
 
-      <!-- VENUE INDICES: adapter.indices at the pinned block; no oracle or a
-           failed read renders "—". -->
-      <div class="border border-neutral-800 bg-neutral-900">
+      <!-- VENUE INDICES: three distinct answers — nothing configured to read,
+           a read that did not return a value, or a value at a pinned block. -->
+      <div id="venue-indices" class="border border-neutral-800 bg-neutral-900">
         <div class="flex justify-between border-b border-neutral-800 px-3 py-2 text-[10px] tracking-widest text-neutral-400">
-          <span>VENUE INDICES · NOW</span>
-          {{if .Venue}}{{if .Venue.Block}}<span class="text-neutral-400">AT #{{thousands .Venue.Block}}</span>{{end}}{{end}}
+          <span>VENUE INDICES</span>
+          {{if .VenueIndices.OK}}<span class="text-neutral-400">AT BLOCK #{{thousands .VenueIndices.Block}}</span>{{end}}
         </div>
-        {{if .Venue}}
+        {{if not .VenueIndices.Configured}}
+        <div class="p-3">
+          <div class="text-xs tracking-widest text-white">NOT CONFIGURED</div>
+          <p class="mt-1 text-xs leading-relaxed text-neutral-400">
+            No venue oracle is attached to this server, or this pod carries no
+            venue, so no live index read is attempted. The indices of the last
+            indexed event are in BALANCES above.
+          </p>
+        </div>
+        {{else if .VenueIndices.OK}}
         <div class="grid grid-cols-1 gap-x-6 gap-y-1 p-3 text-xs md:grid-cols-2">
-          <div class="flex justify-between gap-4"><span class="text-neutral-400">COLL INDEX</span><span class="tabular" data-copy="{{.Venue.CollateralIndex}}" title="{{.Venue.CollateralIndex}} — click to copy">{{index27 .Venue.CollateralIndex}}</span></div>
-          <div class="flex justify-between gap-4"><span class="text-neutral-400">DEBT INDEX</span><span class="tabular" data-copy="{{.Venue.DebtIndex}}" title="{{.Venue.DebtIndex}} — click to copy">{{index27 .Venue.DebtIndex}}</span></div>
+          <div class="flex justify-between gap-4"><span class="text-neutral-400">COLL INDEX</span><span class="tabular" data-copy="{{.VenueIndices.CollateralIndex}}" title="{{.VenueIndices.CollateralIndex}} — click to copy">{{index27 .VenueIndices.CollateralIndex}}</span></div>
+          <div class="flex justify-between gap-4"><span class="text-neutral-400">DEBT INDEX</span><span class="tabular" data-copy="{{.VenueIndices.DebtIndex}}" title="{{.VenueIndices.DebtIndex}} — click to copy">{{index27 .VenueIndices.DebtIndex}}</span></div>
         </div>
         <p class="border-t border-neutral-800 px-3 py-2 text-xs leading-relaxed text-neutral-400">
-          Read through adapter.indices at the pinned head block. The residual to
-          maturity — the early-close cost — is in SETTLEMENT above; the balance
-          at the current block still needs the ledger-wide replay and is not
-          computed here.
+          Read through adapter.indices at the pinned head block. The remaining
+          fixed interest is in SETTLEMENT ESTIMATE above; the balance at the
+          current block still needs the ledger-wide replay and is not computed
+          here.
         </p>
         {{else}}
         <div class="p-3">
-          <div class="text-xs tracking-widest text-white">ORACLE NOT WIRED</div>
+          <div class="text-xs tracking-widest text-white">UNAVAILABLE</div>
           <p class="mt-1 text-xs leading-relaxed text-neutral-400">
-            No venue oracle is attached to this server, so the indices stay at
-            the last indexed event (see META).
+            The oracle is configured but this read did not return a value, so
+            no index is shown here on purpose. The indices of the last indexed
+            event are in BALANCES above.
           </p>
         </div>
         {{end}}
       </div>
 
       <!-- OBSERVATION: pod_health split into the bursts it was sampled in;
-           a gap over 2× the interval starts a new session. -->
+           a gap over 2× the interval starts a new session. A failed history
+           read and a successful read with no stored rows are different
+           answers and are rendered as such. -->
       <div class="border border-neutral-800 bg-neutral-900">
         <div class="flex justify-between border-b border-neutral-800 px-3 py-2 text-[10px] tracking-widest text-neutral-400">
           <span>OBSERVATION</span>
           {{if .Observation}}{{if .Observation.Stale}}<span class="text-amber-400">STALE DATA</span>{{end}}{{end}}
         </div>
-        {{if .Observation}}
+        {{if eq .ObservationState "ok"}}
         <div class="p-3 text-xs">
           <div class="tabular text-white">{{.Observation.Summary}}</div>
           <div class="mt-1 tabular text-[11px] text-neutral-400">MAX GAP {{.Observation.MaxGapMinutes}} min · {{.Observation.Slices}} slices</div>
@@ -263,12 +351,22 @@
             {{end}}
           </div>
         </div>
+        {{else if eq .ObservationState "error"}}
+        <div class="p-3">
+          <div class="text-xs tracking-widest text-white">HISTORY UNAVAILABLE</div>
+          <p class="mt-1 text-xs leading-relaxed text-neutral-400">
+            The snapshot history could not be read, so no session count is
+            shown here on purpose.
+          </p>
+        </div>
         {{else}}
         <div class="p-3">
-          <div class="text-xs tracking-widest text-white">NO SNAPSHOTS</div>
+          <div class="text-xs tracking-widest text-white">NO SNAPSHOTS STORED</div>
           <p class="mt-1 text-xs leading-relaxed text-neutral-400">
-            The health worker has not sampled this pod yet, so there is nothing
-            to observe. No session count is shown here on purpose.
+            No pod_health snapshots are stored for this pod right now.
+            Snapshots are taken periodically and older ones can be removed by
+            retention, so this does not mean the pod was never sampled. No
+            session count is shown here on purpose.
           </p>
         </div>
         {{end}}

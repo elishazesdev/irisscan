@@ -15,3 +15,8 @@ coverage.out
 .idea/
 .vscode/
 .DS_Store
+compose.prod.yaml
+compose.dev.yaml
+config.dev.yaml
+config.prod.yaml
+DEPLOY.private.md

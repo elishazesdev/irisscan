@@ -474,7 +474,9 @@ func loopbackBind(addr string) bool {
 func (s *Server) ListenAndServe(ctx context.Context) error {
 	srv := s.httpServer()
 	errCh := make(chan error, 1)
-	go func() { errCh <- srv.ListenAndServe() }()
+	go func() {
+		errCh <- srv.ListenAndServe()
+	}()
 	s.logger.Info("api listening on", "addr", s.cfg.Address)
 
 	// Per-request Info lines are sampled under a flood (logRequest), so the
@@ -521,11 +523,6 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	}
 }
 
-// httpServer builds the net/http front around the gin engine: the configured
-// timeouts plus the two hardening bounds net/http owns — ReadHeaderTimeout
-// (slowloris / stalled header streams die before routing) and MaxHeaderBytes
-// (header floods get a 431 from the standard library). Kept as a separate
-// constructor so tests can pin these fields without opening a socket.
 func (s *Server) httpServer() *http.Server {
 	return &http.Server{
 		Addr:              s.cfg.Address,
@@ -538,13 +535,6 @@ func (s *Server) httpServer() *http.Server {
 	}
 }
 
-// writeJSON writes v as the response body with the standard content type.
-// It encodes into a buffer first so the bytes on the wire stay identical to
-// the pre-gin implementation (trailing newline, HTML escaping) — the JSON
-// contract is proven by the unchanged httptest suite — while a 200 gains a
-// strong ETag: a shared cache (nginx/CDN) revalidates cheaply instead of
-// re-running the query, and a client that already holds the ETag (sent back
-// via If-None-Match) gets a bodyless 304.
 func writeJSON(c *gin.Context, status int, v any) {
 	var buf bytes.Buffer
 	_ = json.NewEncoder(&buf).Encode(v)

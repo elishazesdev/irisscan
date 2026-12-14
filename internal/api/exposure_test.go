@@ -1,7 +1,5 @@
 package api
 
-// V4 — status stays a lifecycle marker; exposure_state is what the UI trusts.
-
 import (
 	"context"
 	"net/http"
@@ -14,14 +12,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The two pods the specification names, with their real balances.
 const (
 	podBondOnly = "0x77b216949d78df0952037142d1bd78184c954862" // debt 0, bond 3844
 	podBondDust = "0xa384e23198d7070659aafb0f07233f8f594a2ac6" // debt 0, bond 1404, surplus 50081836
 	podWithDebt = "0x6e1367212479d7ca9f20ddb78e75494187312a05" // debt 9611550000
 )
 
-// exposurePod builds a pod row with the given balances and lifecycle marker.
 func exposurePod(pod, status, debt, bond, surplus string, maturity, overdue int64) models.PodUpsert {
 	return models.PodUpsert{
 		ChainID: 1, Pod: pod, Status: status,
@@ -33,8 +29,6 @@ func exposurePod(pod, status, debt, bond, surplus string, maturity, overdue int6
 	}
 }
 
-// TestExposureDTO is V4.4: the DTO carries the exposure reading, the legacy
-// marker flag and the guard — and never changes the stored status.
 func TestExposureDTO(t *testing.T) {
 	r := require.New(t)
 
@@ -79,8 +73,6 @@ func TestExposureDTO(t *testing.T) {
 	r.False(newPodResponseAt(debted, 1_794_000_000).OverdueDebt)
 }
 
-// TestV1MarksStatusLegacy is V4.3.4: /v1 must say that status is frozen at
-// event time, so a consumer cannot read it as a risk signal.
 func TestV1MarksStatusLegacy(t *testing.T) {
 	r := require.New(t)
 	store := &mockStore{
@@ -98,7 +90,6 @@ func TestV1MarksStatusLegacy(t *testing.T) {
 	r.Equal("false", string(raw["overdue_debt"]))
 }
 
-// TestSummaryExposureSplit is V4.3.3: the summary line the UI must print.
 func TestSummaryExposureSplit(t *testing.T) {
 	got := exposureSummary(models.ExposureSplit{Debt: 7, BondOnly: 10, Empty: 3})
 	want := "7 with debt · 10 bond only · 3 empty"
@@ -107,8 +98,6 @@ func TestSummaryExposureSplit(t *testing.T) {
 	}
 }
 
-// TestMainPagePrintsExposureSplit renders the summary and forbids the bare
-// status form ("4 overdue") in its place.
 func TestMainPagePrintsExposureSplit(t *testing.T) {
 	r := require.New(t)
 	store := &mockStore{
@@ -132,7 +121,6 @@ func TestMainPagePrintsExposureSplit(t *testing.T) {
 	r.NotContains(body, "4 overdue", "a status count is not an exposure reading")
 }
 
-// exposureCard builds a pod card for the CANDIDATE block tests.
 func exposureCard(pod, status, debt, bond, surplus string, maturity, overdue int64) *models.PodCard {
 	return &models.PodCard{
 		Pod:     exposurePod(pod, status, debt, bond, surplus, maturity, overdue),
@@ -140,9 +128,7 @@ func exposureCard(pod, status, debt, bond, surplus string, maturity, overdue int
 	}
 }
 
-// TestPodCardCandidateBlock is V4.3.2 / V7.2.2: the block enumerates EVERY
-// non-zero guard member with its label and value, then the caption of each.
-func TestPodCardCandidateBlock(t *testing.T) {
+func TestPodCardOutstandingBalancesBlock(t *testing.T) {
 	t.Run("surplus residue", func(t *testing.T) {
 		// 0xa384: bond AND surplus are non-zero — both must be listed.
 		store := cardStore(exposureCard(podBondDust, "active", "0", "1404", "50081836",
@@ -150,14 +136,22 @@ func TestPodCardCandidateBlock(t *testing.T) {
 		srv := newTestServer(store, nil, Config{Mode: string(ModeRelease), Tokens: mainnetTokens()})
 		body := assertHTML(t, do(srv, "/pods/"+podBondDust), http.StatusOK)
 
-		require.Contains(t, body, "CANDIDATE")
-		require.Contains(t, body, "RESIDUAL DUST 50 081 836 wei + BOND 1 404 — no venue debt")
+		require.Contains(t, body, "LIQUIDATION CANDIDATE")
+		require.Contains(t, body, "OUTSTANDING BALANCES · LAST INDEXED EVENT")
+		require.Contains(t, body,
+			"RESIDUAL DUST 50 081 836 wei + BOND 1 404 — debt 0 at last indexed event")
 		require.Contains(t, body, "residual dust · solver bond not withdrawn")
-		require.Contains(t, body, "[ DEBT 0 ]")
+		require.Contains(t, body, "[ DEBT 0 · INDEXED ]",
+			"a zero balance is an indexed fact and must be labelled as one")
 		require.Contains(t, body, "LIFECYCLE")
 		require.Contains(t, body, "EXPOSURE")
 		require.Contains(t, body, "[ SETTLED · BOND PENDING ]")
 		require.Contains(t, body, "PENDING WITHDRAWAL")
+		// No health slice was read here: the card must not claim the pod is (or
+		// is not) a liquidation candidate.
+		require.Contains(t, body, "No health snapshot available")
+		require.NotContains(t, body, "[ NOT A CANDIDATE ]",
+			"an absent slice must never be read as a negative answer")
 	})
 
 	t.Run("bond only", func(t *testing.T) {
@@ -168,7 +162,7 @@ func TestPodCardCandidateBlock(t *testing.T) {
 		srv := newTestServer(store, nil, Config{Mode: string(ModeRelease), Tokens: mainnetTokens()})
 		body := assertHTML(t, do(srv, "/pods/"+podBondOnly), http.StatusOK)
 
-		require.Contains(t, body, "BOND 3 844 — no venue debt")
+		require.Contains(t, body, "BOND 3 844 — debt 0 at last indexed event")
 		require.Contains(t, body, "solver bond not withdrawn")
 		require.NotContains(t, body, "RESIDUAL DUST")
 		require.Contains(t, body, "[ SETTLED · BOND PENDING ]",
@@ -185,7 +179,6 @@ func TestPodCardCandidateBlock(t *testing.T) {
 	})
 }
 
-// TestGroupDecimal pins the digit grouping the candidate caption prints.
 func TestGroupDecimal(t *testing.T) {
 	for in, want := range map[string]string{
 		"50081836":   "50 081 836",
@@ -201,9 +194,6 @@ func TestGroupDecimal(t *testing.T) {
 	}
 }
 
-// TestGuardCaptionsCoverEveryMember: each guard member has its own label and
-// its own exact caption, and the four the specification names are pinned
-// verbatim (V7.2.2).
 func TestGuardCaptionsCoverEveryMember(t *testing.T) {
 	for _, name := range calc.GuardNames {
 		spec, ok := guardSpec[name]
@@ -241,8 +231,6 @@ func TestGuardCaptionsCoverEveryMember(t *testing.T) {
 	}
 }
 
-// TestGuardValueUnits: the two venue-side balances get a ticker, the position
-// fields stay raw — the units the specification writes.
 func TestGuardValueUnits(t *testing.T) {
 	a := calc.PodAmounts{
 		Collateral: "507901673231880", Debt: "9611550000", Bond: "1404",
@@ -270,8 +258,6 @@ func TestGuardValueUnits(t *testing.T) {
 	}
 }
 
-// TestRegistryExposureColumn: the table shows the exposure reading beside the
-// lifecycle marker and the [ DEBT 0 ] badge.
 func TestRegistryExposureColumn(t *testing.T) {
 	r := require.New(t)
 	store := &mockStore{

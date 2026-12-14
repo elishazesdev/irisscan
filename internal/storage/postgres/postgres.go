@@ -508,6 +508,75 @@ func upsertPods(ctx context.Context, tx pgx.Tx, pods []models.PodUpsert) error {
 	return nil
 }
 
+// RebuildPods completely rebuilds the pods replay position_events (the only source of truth).
+func (d *Database) RebuildPods(
+	ctx context.Context,
+	chainID int32,
+	reduce func(models.EventRow) (*models.PodUpsert, error),
+) (int, error) {
+	states := make(map[string]models.PodUpsert)
+
+	rows, err := d.pool.Query(ctx, `
+                SELECT chain_id, block_number, log_index, block_hash, tx_hash, emitter,
+                       pod, kind, timestamp, collateral, debt, bond, bond_requirement,
+                       collateral_index, debt_index, fixed_leg, floating_leg, surplus,
+                       venue_id, data, payload
+                FROM position_events
+                WHERE chain_id = $1
+                ORDER BY block_number, log_index`,
+		chainID,
+	)
+	if err != nil {
+		return 0, fmt.Errorf("select events: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		ev, err := scanEvent(rows)
+		if err != nil {
+			return 0, err
+		}
+		// Claim/Claimable rows are stored for the ledger replay but carry no
+		// pod: the reducer folds pod events only.
+		if ev.Pod == "" {
+			continue
+		}
+		p, err := reduce(ev)
+		if err != nil {
+			return 0, fmt.Errorf("reduce %s @%d/%d: %w", ev.Kind, ev.BlockNumber, ev.LogIndex, err)
+		}
+		if p != nil {
+			states[p.Pod] = *p
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+
+	tx, err := d.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if _, err := tx.Exec(ctx, `DELETE FROM pods WHERE chain_id = $1`, chainID); err != nil {
+		return 0, fmt.Errorf("clear pods: %w", err)
+	}
+	if len(states) > 0 {
+		pods := make([]models.PodUpsert, 0, len(states))
+		for _, p := range states {
+			pods = append(pods, p)
+		}
+		if err := upsertPods(ctx, tx, pods); err != nil {
+			return 0, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return len(states), nil
+}
+
 // RollbackTo removes the events of the >=fromBlock branch and places the cursor on fromBlock-1.
 // Called after ErrReorg: reread the range.
 func (d *Database) RollbackTo(
@@ -579,78 +648,6 @@ func (d *Database) RollbackTo(
 	return tx.Commit(ctx)
 }
 
-// RebuildPods completely rebuilds the pods replay position_events (the only source of truth).
-// reduce — the same reducer function as In the live pipeline of the indexer: the snapshot after reassembly is identical to the naive one.
-// pass through the chain. Returns the number of pods. // Locks: reads through the pool, writes in a single transaction. In single-writer
-// The MVP is called only after RollbackTo, outside parallel Commits.
-func (d *Database) RebuildPods(
-	ctx context.Context,
-	chainID int32,
-	reduce func(models.EventRow) (*models.PodUpsert, error),
-) (int, error) {
-	states := make(map[string]models.PodUpsert)
-
-	rows, err := d.pool.Query(ctx, `
-		SELECT chain_id, block_number, log_index, block_hash, tx_hash, emitter,
-		       pod, kind, timestamp, collateral, debt, bond, bond_requirement,
-		       collateral_index, debt_index, fixed_leg, floating_leg, surplus,
-		       venue_id, data, payload
-		FROM position_events
-		WHERE chain_id = $1
-		ORDER BY block_number, log_index`,
-		chainID,
-	)
-	if err != nil {
-		return 0, fmt.Errorf("select events: %w", err)
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		ev, err := scanEvent(rows)
-		if err != nil {
-			return 0, err
-		}
-		// Claim/Claimable rows are stored for the ledger replay but carry no
-		// pod: the reducer folds pod events only.
-		if ev.Pod == "" {
-			continue
-		}
-		p, err := reduce(ev)
-		if err != nil {
-			return 0, fmt.Errorf("reduce %s @%d/%d: %w", ev.Kind, ev.BlockNumber, ev.LogIndex, err)
-		}
-		if p != nil {
-			states[p.Pod] = *p
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return 0, err
-	}
-
-	tx, err := d.pool.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
-		return 0, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	if _, err := tx.Exec(ctx, `DELETE FROM pods WHERE chain_id = $1`, chainID); err != nil {
-		return 0, fmt.Errorf("clear pods: %w", err)
-	}
-	if len(states) > 0 {
-		pods := make([]models.PodUpsert, 0, len(states))
-		for _, p := range states {
-			pods = append(pods, p)
-		}
-		if err := upsertPods(ctx, tx, pods); err != nil {
-			return 0, err
-		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return 0, err
-	}
-	return len(states), nil
-}
-
 // Events iterates events in chain order (for debugging/reconciliation).
 func (d *Database) Events(
 	ctx context.Context,
@@ -714,7 +711,8 @@ const podHealthColumns = `chain_id, pod, block_number, snapshot_at,
        COALESCE(surplus::text, '0'), COALESCE(collateral_index::text, '0'),
        COALESCE(debt_index::text, '0'),
        bond_health_factor::float8, COALESCE(liquidatable_at, 0),
-       venue_liquidated, candidate, COALESCE(candidate_reasons, '{}'::text[])`
+       venue_liquidated, candidate, COALESCE(candidate_reasons, '{}'::text[]),
+       bond_drawdown::text, bond_hf::float8`
 
 // scanPodHealth scans one podHealthColumns row into a PodHealth.
 func scanPodHealth(s scanner) (models.PodHealth, error) {
@@ -725,7 +723,7 @@ func scanPodHealth(s scanner) (models.PodHealth, error) {
 		&h.FixedLeg, &h.FloatingLeg, &h.Surplus,
 		&h.CollateralIndex, &h.DebtIndex,
 		&h.BondHealthFactor, &h.LiquidatableAt, &h.VenueLiquidated,
-		&h.Candidate, &h.CandidateReasons,
+		&h.Candidate, &h.CandidateReasons, &h.BondDrawdown, &h.BondHF,
 	)
 	if err != nil {
 		return h, fmt.Errorf("scan pod_health: %w", err)

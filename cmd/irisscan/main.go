@@ -12,10 +12,8 @@ import (
 	"io/fs"
 	"log/slog"
 	"net"
-	"net/url"
 	"os"
 	"os/signal"
-	"strconv"
 	"syscall"
 	"time"
 
@@ -36,10 +34,8 @@ import (
 	"github.com/elishazesdev/irisscan/pkg/logging"
 
 	"github.com/ethereum/go-ethereum/common"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/joho/godotenv"
-	testpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
 type Env string
@@ -76,7 +72,7 @@ type app struct {
 	venueDone <-chan struct{}
 }
 
-func newApp(ctx context.Context, cfg *config.Config, lg *slog.Logger, newDB bool) (*app, error) {
+func newApp(ctx context.Context, cfg *config.Config, lg *slog.Logger) (*app, error) {
 	ethClient, err := eth.New(ctx, cfg, lg)
 	if err != nil {
 		return nil, fmt.Errorf("init eth client: %w", err)
@@ -95,38 +91,10 @@ func newApp(ctx context.Context, cfg *config.Config, lg *slog.Logger, newDB bool
 		return nil, fmt.Errorf("init graphql client: %w", err)
 	}
 
-	dsn, err := postgresDSN(cfg.Postgres)
-	if err != nil {
-		ethClient.Close()
-		return nil, fmt.Errorf("build postgres dsn: %w", err)
-	}
-	store, err := postgres.NewByDSN(ctx, dsn)
+	store, err := postgres.NewByDSN(ctx, cfg.Postgres.DSN)
 	if err != nil {
 		ethClient.Close()
 		return nil, fmt.Errorf("init database conn: %w", err)
-	}
-
-	// Schema first: the backfill, the health worker and the analytics sink all
-	// touch tables that only exist after the migrations.
-	if newDB {
-		if err := store.ResetSchema(ctx); err != nil {
-			ethClient.Close()
-			return nil, fmt.Errorf("-new-db: %w", err)
-		}
-		lg.Info("database schema dropped", "flag", "-new-db")
-	}
-	migrations, err := migrationsFS()
-	if err != nil {
-		ethClient.Close()
-		return nil, err
-	}
-	applied, err := store.Migrate(ctx, migrations)
-	if err != nil {
-		ethClient.Close()
-		return nil, fmt.Errorf("migrate database: %w", err)
-	}
-	if len(applied) > 0 {
-		lg.Info("migrations applied", "files", applied)
 	}
 
 	// Production constructors of the monitoring engine: decoder (iris-core ABI,
@@ -393,33 +361,6 @@ func (s gqlHealthSource) VenueLiquidatedByPod(ctx context.Context) (map[string]b
 	return m, nil
 }
 
-// postgresDSN builds the DSN from the postgres config section; the password
-// comes from ${POSTGRES_PASSWORD} (expanded by config.Parse) and is never logged.
-func postgresDSN(p config.PostgresConfig) (string, error) {
-	if p.Host == "" || p.Database == "" {
-		return "", fmt.Errorf("postgres section is missing in the config")
-	}
-	port := p.Port
-	if port == 0 {
-		port = 5432
-	}
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(p.User, p.Password),
-		Host:   net.JoinHostPort(p.Host, strconv.Itoa(port)),
-		Path:   "/" + p.Database,
-	}
-	q := url.Values{}
-	if p.SSLMode != "" {
-		q.Set("sslmode", p.SSLMode)
-	}
-	if p.ConnectTimeout > 0 {
-		q.Set("connect_timeout", strconv.Itoa(p.ConnectTimeout))
-	}
-	u.RawQuery = q.Encode()
-	return u.String(), nil
-}
-
 // Close releases every resource acquired by newApp: it stops the venue
 // refresh loop and waits for the goroutine to exit before tearing the RPC pool
 // down (the loop reads through it), then closes the pool. Both loop handles are
@@ -438,22 +379,8 @@ func run(args []string) error {
 	fs := flag.NewFlagSet("scanner", flag.ContinueOnError)
 	configPath := fs.String("config", "", "path to a yaml config (defaults to the config embedded into the binary)")
 	envFlag := fs.String("env", string(DevEnv), "environment: dev|local|test|prod (default dev; prod = production)")
-	// One-shot read-only health-check of a single pod (stage D): multicall3 →
-	// calc → chain/DB/GraphQL comparison. Engine integration is a separate stage.
-	healthCheck := fs.Bool("health-check", false, "read-only: one-shot pod health-check (multicall3 + calc vs DB vs GraphQL); no tx, no Commit")
-	podFlag := fs.String("pod", "", "with -health-check: pod address (default: latest active pod with debt from DB)")
-	// One-shot replay of position_events through the reducer to recompute pod
-	// statuses after a guard change; writes pods then exits (like -health-check,
-	// it branches before newApp).
-	rebuildPods := fs.Bool("rebuild-pods", false, "replay position_events through the reducer to recompute pod statuses; writes pods then exits")
-	// Destructive dev helper: drop the whole schema and re-apply every
-	// migration, so a local database can be rebuilt from zero in one command.
-	newDB := fs.Bool("new-db", false, "drop the public schema and re-apply every migration before starting (dev only — the data is discarded)")
 	if err := fs.Parse(args); err != nil {
 		return err
-	}
-	if *podFlag != "" && !*healthCheck {
-		return fmt.Errorf("-pod requires -health-check")
 	}
 
 	var (
@@ -469,18 +396,12 @@ func run(args []string) error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	env := Env(*envFlag)
-	switch env {
-	case DevEnv, LocalEnv, TestEnv, ProdEnv:
-	default:
-		return fmt.Errorf("invalid -env %q: want dev|local|test|prod", *envFlag)
-	}
-	if *newDB {
-		if env == ProdEnv {
-			return fmt.Errorf("-new-db drops the whole schema and is refused with -env prod")
-		}
-		if *healthCheck || *rebuildPods {
-			return fmt.Errorf("-new-db only applies to the full run, not to this mode")
+	var env Env
+	env = Env(os.Getenv("ENV"))
+	if !validEnv(env) {
+		env = Env(*envFlag)
+		if !validEnv(env) {
+			return fmt.Errorf("invalid -env %q: want dev|local|test|prod", env)
 		}
 	}
 
@@ -489,16 +410,7 @@ func run(args []string) error {
 
 	lg := newLogger(env, logLevel(env), cfg.ServiceName)
 
-	// Isolated read-only paths: same config/logger/eth constructors as the
-	// normal run, but they exit before storage and the indexing engine.
-	if *healthCheck {
-		return runHealthCheck(ctx, cfg, lg, *podFlag)
-	}
-	if *rebuildPods {
-		return runRebuildPods(ctx, cfg, lg)
-	}
-
-	application, err := newApp(ctx, cfg, lg, *newDB)
+	application, err := newApp(ctx, cfg, lg)
 	if err != nil {
 		return err
 	}
@@ -590,7 +502,7 @@ func run(args []string) error {
 		apiSrv := api.New(application.store, venueOracle{reader: application.venue}, api.Config{
 			ServerName:             cfg.API.ServerName,
 			Mode:                   ginRunMode(env),
-			Address:                cfg.API.Address,
+			Address:                net.JoinHostPort(cfg.API.Host, cfg.API.Port),
 			SecretKey:              cfg.API.SecretKey,
 			SSEInterval:            *cfg.API.SSEInterval,
 			SSEMaxConnections:      cfg.API.SSEMaxConnections,
@@ -607,12 +519,12 @@ func run(args []string) error {
 			ReadTimeout:            cfg.API.ReadTimeout,
 			IdleTimeout:            cfg.API.IdleTimeout,
 			ShutdownTimeout:        cfg.API.ShutdownTimeout,
-			// The card splits pod_health into observation sessions on a gap
-			// greater than 2× this cadence — the same value the worker writes at.
 			HealthSnapshotInterval: cfg.Indexer.HealthSnapshotInterval,
 		}, int32(cfg.Network.ChainId), lg)
 		apiDone = make(chan error, 1)
-		go func() { apiDone <- apiSrv.ListenAndServe(runCtx) }()
+		go func() {
+			apiDone <- apiSrv.ListenAndServe(runCtx)
+		}()
 	}
 
 	select {
@@ -655,6 +567,15 @@ func run(args []string) error {
 	}
 }
 
+func validEnv(env Env) bool {
+	switch env {
+	case DevEnv, LocalEnv, TestEnv, ProdEnv:
+		return true
+	default:
+		return false
+	}
+}
+
 func logLevel(env Env) slog.Level {
 	if env == ProdEnv {
 		return slog.LevelInfo
@@ -691,63 +612,6 @@ func newLogger(env Env, logLevel slog.Level, serviceName string) *slog.Logger {
 		ServiceName: serviceName,
 		Env:         string(env),
 	})
-}
-
-type testDb struct {
-	pool      *pgxpool.Pool
-	container *testpostgres.PostgresContainer
-}
-
-func setupTestPostgres(ctx context.Context, cfg *config.PostgresConfig) (*testDb, error) {
-	pgContainer, err := testpostgres.Run(
-		context.TODO(),
-		"postgres:16-alpine",
-		testpostgres.WithDatabase(cfg.Database),
-		testpostgres.WithUsername(cfg.User),
-		testpostgres.WithPassword(cfg.Password),
-		testpostgres.BasicWaitStrategies(),
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	host, err := pgContainer.Host(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	port, err := pgContainer.MappedPort(ctx, fmt.Sprintf("%d", cfg.Port))
-	if err != nil {
-		return nil, err
-	}
-
-	connStr := "postgres://" + cfg.User + ":" + cfg.Password + "@" + host + ":" + port.Port() + "/" + cfg.Database + "?sslmode=" + cfg.SSLMode
-
-	pool, err := pgxpool.New(ctx, connStr)
-	if err != nil {
-		return nil, err
-	}
-	if err := pool.Ping(ctx); err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("ping postgres: %w", err)
-	}
-	// Same runner as the app: the init scripts used to be listed here (and
-	// applied the .down.sql right after the .up.sql), which left this database
-	// without any tables.
-	migrations, err := migrationsFS()
-	if err != nil {
-		pool.Close()
-		return nil, err
-	}
-	if _, err := postgres.New(pool).Migrate(ctx, migrations); err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("migrate test database: %w", err)
-	}
-
-	return &testDb{
-		pool:      pool,
-		container: pgContainer,
-	}, nil
 }
 
 // newProtocolDecoder builds the production decoder configuration shared by

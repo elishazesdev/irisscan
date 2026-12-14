@@ -116,13 +116,31 @@ type RegistryRow struct {
 	Pod, Borrower       string
 	Pair                string // symbol(collateral) / symbol(debt)
 	Rate                string // raw WAD — rendered via wadPercent
-	Debt                string // raw integer — rendered via amountAbbrev
+	Debt                string // raw integer — rendered via amountShort
 	DebtTokenAddr       string // token address for formatUnits
 	Collateral          string // raw integer — rendered via amountShort
 	CollateralTokenAddr string // token address for formatUnits
-	HFP                 string // "1.023" or "—"
-	HFBar               string // 10-cell bar or "----------"
-	Status              string // active | overdue | liquidatable | resolved
+
+	// HFP is venue_hf — collateral × lltv / venue debt — the actual health
+	// factor of the position, as a WAD ratio ("1.7117"). "—" when the venue
+	// snapshot has no value (typically debt == 0).
+	HFP string
+	// HFBar is the 10-cell bar of HFP. HFTitle spells out what the column
+	// measures and carries the bond-side factor next to it.
+	HFBar   string
+	HFTitle string
+	// BondHFP is bond_health_factor as printed — the bond-drawdown ratio the
+	// passport shows as BOND HF. Empty when there is no obligation or no data.
+	BondHFP string
+
+	Status string // active | overdue | liquidatable | resolved
+	// Asof is pods.last_update — the event the lifecycle marker was frozen at.
+	Asof int64
+	// Candidate is the pod_health liquidation-candidate flag; CandidateReason
+	// joins the calc.Reason* values that fired (empty = not a candidate).
+	Candidate       bool
+	CandidateReason string
+
 	// ExposureState is the wall-clock reading (V4.1) shown beside the lifecycle
 	// marker; DebtZero renders the [ DEBT 0 ] badge.
 	ExposureState string
@@ -136,15 +154,122 @@ type FeedRow struct {
 	Deltas string // "debt 1,234 · bond 56" or "—"
 }
 
+// SliceState is the outcome of one OPTIONAL source read of the card. The
+// template branches on it and prints the matching text — it never interprets an
+// empty string, and a failed source never fails the page.
+type SliceState string
+
+const (
+	// SliceOK — the query succeeded and returned a row for this pod.
+	SliceOK SliceState = "ok"
+	// SliceEmpty — the query succeeded but there is no row for this pod.
+	SliceEmpty SliceState = "empty"
+	// SliceError — the query itself failed. Logged with pod and source; the
+	// user sees a status word, never the raw SQL/RPC error.
+	SliceError SliceState = "error"
+)
+
+// Display texts of the optional sources. They are constants so the handler and
+// the tests agree on the exact wording, and so no branch can accidentally print
+// a number where there is none.
+const (
+	displayUnavailable      = "Unavailable"
+	displayNoHealthSnapshot = "No health snapshot available"
+	displayNoVenueSnapshot  = "No venue snapshot available"
+	displayNoVenueDebt      = "No venue debt"
+	displayNoDrawdown       = "No drawdown"
+	displayNotApplicable    = "Not applicable"
+	displayStaleSnapshot    = "Stale snapshot"
+)
+
+// SourceMeta is the provenance line of one sampled slice: what the SOURCE
+// itself records about when it was taken. Label is built in Go from that
+// metadata only — never from Meta, Settlement, the SSE rail or Observation —
+// and Stale compares the same timestamp against snapshotStaleAfter.
+type SourceMeta struct {
+	// Label is "Last sampled 2026-12-05 17:26 · Block #26,585,805"; empty when
+	// the source carries no usable timestamp or block.
+	Label string
+	// Stale is true when the slice is older than the configured cadence allows.
+	Stale bool
+}
+
+// VenueRisk is the venue side of VENUE & BOND RISK: the venue_state_latest
+// slice. HF and Lltv are FINAL display texts — a formatted number, or one of
+// the status constants above. A measured zero is never turned into an empty
+// value, and a text never goes through a numeric formatter.
+type VenueRisk struct {
+	State SliceState
+	HF    string
+	Lltv  string
+	// LltvSource is the provenance of Lltv ("adapter_call" / "market_data").
+	LltvSource string
+	// Venue is the venue id the slice was sampled for ("1"), "" when unknown.
+	Venue string
+	// VenueMismatch is confirmed when the slice's venue differs from the venue
+	// of the pod's last indexed event: the numbers then belong to the OLD
+	// venue and must not be read as the new one's.
+	VenueMismatch bool
+	// Note explains the mismatch; "" when the venues agree or are unknown.
+	Note    string
+	Sampled SourceMeta
+}
+
+// BondRisk is the bond side of VENUE & BOND RISK: the pod_health slice.
+// HF and Drawdown are final display texts with the same rules as VenueRisk.
+type BondRisk struct {
+	State    SliceState
+	HF       string
+	Drawdown string
+	Sampled  SourceMeta
+}
+
+// CandidateView is the LIQUIDATION CANDIDATE reading. It always comes from the
+// health slice's own detector flag — never from the presence of guard members
+// or a pending withdrawal, and never inferred from the ABSENCE of a slice.
+type CandidateView struct {
+	// State: "candidate" | "clear" | "empty" | "error"
+	State string
+	// Badge is the bracketed status ("[ LIQUIDATION CANDIDATE ]"); "" when the
+	// slice could not answer and Text carries the reason instead.
+	Badge string
+	Tone  string
+	// Text is the sentence for the empty/error states; "" otherwise.
+	Text string
+	// Reasons is the slice's calc.Reason* list, only for State == "candidate".
+	Reasons []string
+}
+
+// ExposureView is the EXPOSURE badge of the header: label + tone, decided in
+// Go so an unknown state reads UNKNOWN instead of falling back to RESOLVED.
+type ExposureView struct {
+	Label string
+	Tone  string
+}
+
+// VenueIndicesView is the VENUE INDICES block. Configured (an oracle is wired
+// AND the pod carries a venue) is decided BEFORE the read; OK is only ever set
+// from a FreshIndices result that actually returned values. A non-nil pointer
+// is never treated as a successful RPC read.
+type VenueIndicesView struct {
+	Configured bool
+	OK         bool
+	Block      int64
+
+	CollateralIndex string
+	DebtIndex       string
+}
+
 // PodCardView is the render model of GET /pods/:addr: the loan passport, the
-// computed settlement metrics, the event timeline and the ledger journal —
-// everything the handler reads is pre-shaped here so the template only lays it
-// out.
+// per-source risk readings, the computed settlement metrics, the event timeline
+// and the ledger journal — everything the handler reads is pre-shaped here so
+// the template only lays it out.
 type PodCardView struct {
 	Pod    string
 	Status string
 
-	// Meta is the indexed snapshot (pods): the loan's passport and balances.
+	// Meta is the indexed snapshot (pods): the loan's passport plus the
+	// balances and indices of the last indexed event.
 	Meta PodMeta
 	// Settlement is the computed card data (pod_analytics); nil when the
 	// analytics layer has not written this pod yet — the template then says so
@@ -158,40 +283,40 @@ type PodCardView struct {
 	// header reports; rendering all of them would grow the page forever.
 	Postings      []PostingView
 	PostingsTotal int
-	// Venue is what the venue oracle read for this pod at its pinned block.
-	// Nil when no oracle is wired to the server; empty fields mean "could not
-	// be read". Either way the template renders "—", never a placeholder.
-	Venue *VenueNow
 
-	// VenueLltv / VenueLltvSource / VenueHF are the venue snapshot of
-	// venue_state_latest (T2). Empty string = no snapshot yet → the template
-	// prints "—" + "venue state not sampled".
-	VenueLltv       string
-	VenueLltvSource string
-	VenueHF         string
-	// BondHF / BondDrawdown are the bond side of the same health snapshot.
-	// BondDrawdown is kept even when BondHF is empty: 0 = measured, no
-	// drawdown; "" = no obligation / no snapshot.
-	BondHF       string
-	BondDrawdown string
-
-	// --- V4: the authoritative reading next to the lifecycle marker ---
-	// ExposureState is calc.ExposureOf of this pod's balances.
+	// ExposureState is the raw calc.ExposureOf value — the argument of the
+	// shared statusLabel/statusTone helpers. Exposure is the same reading
+	// pre-shaped for the badge; the raw state stays because the lifecycle
+	// mapping is shared with the registry.
 	ExposureState string
-	// DebtZero renders the [ DEBT 0 ] badge: the pod owes nothing right now,
-	// whatever its lifecycle marker says.
+	// Exposure is the pre-shaped EXPOSURE badge.
+	Exposure ExposureView
+	// DebtZero: the LAST INDEXED EVENT carries debt 0. It is an indexed
+	// balance, not a venue reading — the template labels it as such.
 	DebtZero bool
-	// Guard lists EVERY non-zero candidate_guard member in the fixed order of
-	// calc.GuardNames — the block must show all of them, not just one (V7.2.2).
-	Guard []GuardView
-	// PendingWithdrawal is what a debt-free pod still holds for somebody
-	// (V7.2.3); empty while there is venue debt.
+
+	// Candidate is the health slice's detector flag. Guard and
+	// PendingWithdrawal are the OUTSTANDING BALANCES block: they list what is
+	// still open in the indexed balances and never decide candidacy.
+	Candidate         CandidateView
+	Guard             []GuardView
 	PendingWithdrawal []WithdrawalView
 
+	// Venue (venue_state_latest) and Bond (pod_health) are sampled
+	// independently, on the same configured cadence but at their own moments:
+	// each carries its own provenance line and its own stale flag.
+	Venue VenueRisk
+	Bond  BondRisk
+
+	// VenueIndices is the oracle read of adapter.indices.
+	VenueIndices VenueIndicesView
+
 	// Observation is the pod_health history split into observation sessions
-	// (see observation.go). Nil when the pod has no snapshots at all — the
-	// template then says so instead of rendering a session count.
-	Observation *Observation
+	// (see observation.go); ObservationState is "ok", "empty" (the query
+	// succeeded with no stored rows — retention may have removed them) or
+	// "error" (the history read failed). The three are never conflated.
+	Observation      *Observation
+	ObservationState string
 }
 
 // GuardView is one non-zero candidate_guard member, ready to print: the
@@ -208,15 +333,6 @@ type GuardView struct {
 type WithdrawalView struct {
 	Member string // collateral | surplus | fixed_leg | bond
 	Value  string // formatted with the token's ticker
-}
-
-// VenueNow is the fresh venue state of the card: adapter.indices at the block
-// the reader is pinned to. Amounts stay raw — the template prints them with
-// numStr, exactly like the stored indices in the META block.
-type VenueNow struct {
-	CollateralIndex string // raw, "" = unavailable
-	DebtIndex       string // raw, "" = unavailable
-	Block           int64  // the block the indices were read at; 0 = unknown
 }
 
 // PodMeta is the loan passport: static terms plus the balances of the last
@@ -247,10 +363,15 @@ type PodMeta struct {
 }
 
 // PodSettlement is the analytics row of the card: what closing the loan would
-// settle right now (iris.SettleLegs at lastUpdate) plus the bond health.
+// settle at the replayed state (iris.SettleLegs). It is an ESTIMATE computed
+// by the analytics replay — not a live reading — so the template labels it as
+// one and pins it to StateBlock, the block the replay reached.
+//
+// BondHealthy is deliberately NOT part of this view: a positive drawdown is
+// not an unhealthy bond, and the health slice carries no exact health status to
+// show instead.
 type PodSettlement struct {
 	BondRequirement string
-	BondHealthy     bool
 
 	Residual              string
 	Net                   string
@@ -304,10 +425,16 @@ func templateFuncs(cfg Config) template.FuncMap {
 	return template.FuncMap{
 		"thousands":  thousands,
 		"wadPercent": wadPercent,
-		"wadRatio":   wadRatio,
-		"shortAddr":  shortAddr,
-		"addr":       addr,
-		"symbol":     symbolFunc(cfg.Tokens),
+		// wadPct is wadPercent with the sign included and an honest failure:
+		// "86.00%" or "—". A bad input can therefore never print a false "0%"
+		// and the template never appends "%" to a status word ("—%"). It is
+		// the percent entry point of pod_card.tmpl; wadPercent keeps its
+		// existing contract for its other callers.
+		"wadPct":    wadPct,
+		"wadRatio":  wadRatio,
+		"shortAddr": shortAddr,
+		"addr":      addr,
+		"symbol":    symbolFunc(cfg.Tokens),
 		// statusLabel / statusTone render the LIFECYCLE marker. A pod that owes
 		// nothing is never called OVERDUE, whatever its stored status says: the
 		// mapping lives here, in the template layer, and never touches the
@@ -496,24 +623,43 @@ func thousands(v int64) string {
 func wadPercent(wad string) string {
 	p, err := calc.WadToPercent(wad)
 	if err != nil {
-		return "—"
+		return "0"
 	}
 	return strconv.FormatFloat(p, 'f', 2, 64)
+}
+
+// wadPct renders a WAD value as a percentage WITH its sign ("86.00%"); an
+// unparseable value renders as a bare em dash — never "0%" (a false reading)
+// and never "—%" (a status word dressed up as a number).
+func wadPct(wad string) string {
+	if t := wadPercentText(wad); t != "" {
+		return t
+	}
+	return "—"
+}
+
+// wadValue parses a WAD integer string (1e18 = 1.0) into a float.
+func wadValue(w string) (float64, bool) {
+	s := strings.TrimSpace(w)
+	if s == "" {
+		return 0, false
+	}
+	v, ok := new(big.Int).SetString(s, 10)
+	if !ok {
+		return 0, false
+	}
+	f, _ := new(big.Float).Quo(new(big.Float).SetInt(v), new(big.Float).SetInt(wadOne)).Float64()
+	return f, true
 }
 
 // wadRatio renders a WAD ratio (1e18 = 1.0) with four decimals — venue_hf and
 // iris_hf are stored as integers in WAD. Empty or unparseable → em dash, so a
 // missing snapshot renders as "—" and never as 0.
 func wadRatio(w string) string {
-	s := strings.TrimSpace(w)
-	if s == "" {
-		return "—"
-	}
-	v, ok := new(big.Int).SetString(s, 10)
+	f, ok := wadValue(w)
 	if !ok {
 		return "—"
 	}
-	f, _ := new(big.Float).Quo(new(big.Float).SetInt(v), new(big.Float).SetInt(wadOne)).Float64()
 	return strconv.FormatFloat(f, 'f', 4, 64)
 }
 
@@ -611,8 +757,8 @@ func tickBar(filled, total int64, width int) string {
 	return strings.Repeat("|", n) + strings.Repeat(".", width-n)
 }
 
-// hfBar renders the bond health factor as a 10-cell bar scaled linearly on
-// [0, 2]: HF >= 2.0 fills all ten '#', a nil (unknown) factor renders
+// hfBar renders a health factor as a 10-cell bar scaled linearly on [0, 2]:
+// HF >= 2.0 fills all ten '#', a nil (unknown) factor renders
 // "----------".
 func hfBar(hf *float64) string {
 	const cells = 10
