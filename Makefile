@@ -1,6 +1,6 @@
 .PHONY: up dev db down logs test lint build css
 
-# Build stamp for internal/buildinfo (footer + /v1/status).
+# Build stamp for internal/buildinfo (GET /v1/status).
 # BUILT_AT is the commit time, not `date`: a stable value keeps the Docker
 # build cache warm across rebuilds.
 VERSION ?= $(shell git describe --tags --always 2>/dev/null || echo dev)
@@ -24,6 +24,9 @@ db:
 
 down:
 	docker compose down
+
+down-reset:
+	docker compose down -v
 
 logs:
 	docker compose logs -f app

@@ -131,7 +131,8 @@ type StatusResponse struct {
 	// StartedAt is the unix second the server started.
 	StartedAt int64 `json:"started_at"`
 	// Build stamp (internal/buildinfo). A screenshot without it is not
-	// admissible evidence, so the same three values appear in every page footer.
+	// admissible evidence, so the API always carries the three values — the
+	// page footer deliberately does not print them.
 	Version string `json:"version"`
 	GitSHA  string `json:"git_sha"`
 	BuiltAt string `json:"built_at"`

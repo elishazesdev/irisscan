@@ -2,18 +2,6 @@
 // Copyright (C) 2026 elishazesdev
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package buildinfo carries the build stamp of the binary: version, git sha
-// and build time.
-//
-// The product is published as screenshots, so a picture without a stamp is not
-// admissible evidence: every page footer and GET /v1/status print the same
-// three values, and a reviewer can attribute (or reject) any capture.
-//
-// Values are injected with -ldflags (see Makefile). Anything not injected is
-// recovered from debug.ReadBuildInfo (Go records vcs.revision/vcs.time for
-// builds outside -trimpath-less module mode); anything still unknown is
-// reported as the literal "unknown" — never as an empty string, so a missing
-// stamp is visible instead of silently blank.
 package buildinfo
 
 import (
@@ -21,11 +9,6 @@ import (
 	"sync"
 )
 
-// Injected from the command line:
-//
-//	go build -ldflags "-X irisscan/internal/buildinfo.Version=v1.2.3
-//	  -X irisscan/internal/buildinfo.GitSHA=abc1234
-//	  -X irisscan/internal/buildinfo.BuiltAt=2026-12-08T11:35:00Z"
 var (
 	Version = ""
 	GitSHA  = ""
@@ -76,7 +59,7 @@ func Stamp() (version, gitSHA, builtAt string) {
 	return ver, sha, at
 }
 
-// Line is the single rendering used by the page footer and the JSON status:
+// Line renders the three fields as one line:
 //
 //	dev · d04a412 · built 2026-12-08T11:35:00Z
 func Line() string {

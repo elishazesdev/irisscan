@@ -1,4 +1,13 @@
 {{define "cards"}}
+{{/* The tagline sits INSIDE this partial, not in main.tmpl: the SSE frame
+     rebuilds the overview body from here on every tick, so anything outside
+     would be dropped on the first swap. */}}
+<div class="corner-brackets border border-neutral-800 bg-neutral-900 px-6 py-6">
+  <p class="max-w-4xl text-lg leading-relaxed text-neutral-200 sm:text-xl">
+    An independent, read-only explorer for IRIS pods — every loan since genesis, with the ledger behind every posting.
+  </p>
+</div>
+
 <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
   <!-- Exposure comes from the balances, never from the status counts. -->
   <div class="corner-brackets border border-neutral-800 bg-neutral-900 p-4">
@@ -12,19 +21,8 @@
   <div class="corner-brackets border border-neutral-800 bg-neutral-900 p-4">
     <div class="text-[10px] tracking-widest text-neutral-400">EVENTS INDEXED</div>
     <div class="mt-1 text-3xl tabular{{if .Rail.Live}} flash{{end}}" data-flash="events">{{.Cards.Events}}</div>
-    <div class="mt-2 text-[11px] text-neutral-400">IDLE <span class="tabular">{{.Cards.IdleSpan}}</span> BLK</div>
+    <div class="mt-2 text-[11px] text-neutral-400">IDLE <span class="tabular">{{thousands .Cards.IdleSpan}}</span> BLK</div>
     <div class="mt-1 text-[11px] text-neutral-400">LAST EVENT #<span class="tabular">{{.Cards.LastEventBlock}}</span></div>
   </div>
-
-  <!--<div class="corner-brackets border border-neutral-800 bg-neutral-900 p-4">
-    <div class="text-[10px] tracking-widest text-neutral-400">EXECUTABLE LIQUIDATIONS</div>
-    <div class="mt-1 text-3xl tabular{{if .Rail.Live}} flash{{end}}" data-flash="exec">{{thousands .Cards.ExecCount}}</div>
-    {{if .Cards.ExecPod}}
-    <div class="mt-2 text-[11px] tabular text-neutral-400">{{addr .Cards.ExecPod}}</div>
-    <div class="mt-1 text-[11px] tabular text-white">HF {{.Cards.ExecHFP}}</div>
-    {{else}}
-    <div class="mt-2 text-[11px] text-neutral-400">NO CANDIDATE</div>
-    {{end}}
-  </div>-->
 </section>
 {{end}}

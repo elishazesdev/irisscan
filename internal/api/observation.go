@@ -1,14 +1,5 @@
 package api
 
-// Observation turns a pod's pod_health history into observation sessions.
-//
-// pod_health is a SAMPLED history, not a feed: the worker writes a slice every
-// health_snapshot_interval while it runs, and the gaps between bursts are real
-// (manual runs, restarts, retention). Rendering the raw row count as if the
-// pod were watched continuously would be a lie, so the card reports what the
-// data actually is — how many sessions of observation there were, how long
-// they lasted, when the last one ended and how big the largest hole was.
-
 import (
 	"fmt"
 	"sort"

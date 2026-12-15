@@ -16,10 +16,6 @@ func rat(s string) *big.Rat {
 
 func boolPtr(b bool) *bool { return &b }
 
-// TestIsLiquidationCandidate is the table of the stage-A criteria:
-// the HF threshold inclusive (1.04/1.05 fires, 1.06 does not at max=1.05);
-// now == liquidatableAt inclusive (checked against models.evalStatus in the
-// function's comment); venue nil/unknown != true; reason combinations.
 func TestIsLiquidationCandidate(t *testing.T) {
 	const lat = 1_800_000_000 // liquidatableAt
 

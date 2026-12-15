@@ -15,16 +15,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// HTML presentation handlers: the full pages and the HTMX partial swaps.
-// Everything here reads through the Store interface — the same
-// data as the JSON /v1 endpoints, plus the two HTML-only aggregations
-// (StatusBreakdown, PodHealthByPods) that the JSON handlers must not call.
-//
-// Handlers only return *ApiError (wrapper.go renders it) and render successes
-// with the plain c.HTML(status, name, data) call — the render itself lives in
-// web.go.
-
-// Page limits of the HTML layer.
 const (
 	// execCardLimit bounds the LatestPodHealth(candidateOnly) read that feeds
 	// the executable card.
@@ -602,10 +592,6 @@ func (d *deps) buildRegistry(ctx context.Context, status string, hasCursor bool,
 	return reg, nil
 }
 
-// errorData is the render data of an HTML error page: a zero Page (so every
-// field the layout and the partials read resolves to a zero value instead of
-// "<no value>") plus the chain/env badges. The wrapper injects "error" and
-// "code" into it.
 func (d *deps) errorData(title string) gin.H {
 	p := Page{Title: title, ChainID: uint64(d.chainID), Env: d.envLabel()}
 	return gin.H{
@@ -646,26 +632,18 @@ func eventDeltas(e models.EventRow) string {
 	return strings.Join(parts, " · ")
 }
 
-// railFrom maps StatusCounts onto the status strip. Idle is the log-sparseness
-// gap cursor_block − last_event_block (blocks since the last indexed event,
-// clamped at 0), drawn as a 20-cell bar over a 5000-block window; Upd is the
-// cursor age as an hh:mm:ss timer — the real "is the index alive" signal.
 func railFrom(counts models.StatusCounts) Rail {
 	idle := counts.CursorBlock - counts.LastEventBlock
 	if idle < 0 {
 		idle = 0
 	}
 	return Rail{
-		Head:    thousands(counts.CursorBlock),
-		Idle:    idle,
-		IdleBar: idleBar(idle),
+		Head:      thousands(counts.CursorBlock),
+		Idle:      idle,
+		LastEvent: thousands(counts.LastEventBlock),
 	}
 }
 
-// cardsFrom maps counts + the StatusBreakdown GROUP BY + the executable
-// candidates onto the metric cards. IdleSpan is the same block gap as the rail
-// (cursor_block − last_event_block): both block numbers are already in
-// StatusCounts, so no extra query is needed.
 func cardsFrom(counts models.StatusCounts, breakdown map[string]int64, candidates []models.PodHealth, split models.ExposureSplit) Cards {
 	total := counts.Pods
 	active := breakdown[string(models.PositionActive)]

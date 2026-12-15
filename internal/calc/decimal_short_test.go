@@ -2,10 +2,6 @@ package calc
 
 import "testing"
 
-// TestFormatUnitsShort is W2: the display cap, table by table.
-//
-// The five values are the ones the specification pins; decimals follow the
-// unit each row names (the third is wstETH — 0x6e13's collateral, 18).
 func TestFormatUnitsShort(t *testing.T) {
 	cases := []struct {
 		raw      string
@@ -27,9 +23,6 @@ func TestFormatUnitsShort(t *testing.T) {
 	}
 }
 
-// TestFormatUnitsShortCapsLength: whatever the input, the result stays short
-// enough to read in a table cell — this is what the card-wide regression
-// rests on.
 func TestFormatUnitsShortCapsLength(t *testing.T) {
 	for _, tc := range []struct {
 		raw      string
@@ -53,8 +46,6 @@ func TestFormatUnitsShortCapsLength(t *testing.T) {
 	}
 }
 
-// TestFormatUnitsShortEdgeCases: degenerate inputs must not panic, must not
-// invent a unit and must not turn into a number that was not there.
 func TestFormatUnitsShortEdgeCases(t *testing.T) {
 	for _, tc := range []struct {
 		raw      string
@@ -75,8 +66,6 @@ func TestFormatUnitsShortEdgeCases(t *testing.T) {
 	}
 }
 
-// TestFormatUnitsKeepsFullPrecision: the cap is a display layer; the base
-// formatter must still return every digit — the V5 guards depend on it.
 func TestFormatUnitsKeepsFullPrecision(t *testing.T) {
 	for _, tc := range []struct {
 		raw  string

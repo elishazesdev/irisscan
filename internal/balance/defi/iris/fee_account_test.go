@@ -1,14 +1,11 @@
 package iris
 
-// V6.1/V6.2 — where the fee recipient's share of a split is booked.
-
 import (
 	"testing"
 
 	"github.com/elishazesdev/irisscan/internal/balance/ledger"
 )
 
-// TestFeeAccountFor pins the three outcomes of the block-aware resolver.
 func TestFeeAccountFor(t *testing.T) {
 	const recipient = "0x6811c4463c3b725fa1314e50855405a241028c49"
 
@@ -30,8 +27,6 @@ func TestFeeAccountFor(t *testing.T) {
 	}
 }
 
-// TestChartCarriesTheFeePayable: the new account must be in the chart with the
-// liability type, or the ledger would reject the posting.
 func TestChartCarriesTheFeePayable(t *testing.T) {
 	found := false
 	for _, spec := range Chart() {

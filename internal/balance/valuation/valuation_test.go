@@ -48,8 +48,6 @@ func testConfig() Config {
 	}
 }
 
-// testPricer prices 1 WETH = 2000 USD, 1 weETH = 2100 USD; the numeraire is
-// the identity (price = WAD, decimals = 18).
 func testPricer() StaticPricer {
 	return StaticPricer{Prices: map[ledger.Asset]Price{
 		weth:  {Value: WadPrice(2000), Decimals: 18},
@@ -58,7 +56,6 @@ func testPricer() StaticPricer {
 	}}
 }
 
-// oneToken is 10^18 — the natural unit of the test tokens.
 func oneToken() *big.Int {
 	return new(big.Int).Exp(big.NewInt(10), big.NewInt(18), nil)
 }
@@ -243,8 +240,6 @@ func (p failingPricer) Price(ctx context.Context, asset ledger.Asset, ts time.Ti
 	return p.StaticPricer.Price(ctx, asset, ts)
 }
 
-// A pricer failure surfaces both sentinels (ErrNoPrice and the oracle's own
-// error) and never touches the engine.
 func TestReportPriserFailure(t *testing.T) {
 	oracleDown := errors.New("oracle is down")
 	pricer := failingPricer{StaticPricer: testPricer(), failFor: weeth, err: oracleDown}
@@ -277,9 +272,6 @@ func TestReportCancelledContext(t *testing.T) {
 	}
 }
 
-// Config.Balances lets a business layer (iris) hand time-adjusted balances to
-// the report without mutating the engine: e.g. legs that only accrue on-chain
-// are virtually accrued to the requested blockTimestamp.
 func TestBalancesHook(t *testing.T) {
 	engine, v := newFixture(t, testPricer())
 	called := false

@@ -223,8 +223,6 @@ func repayTx(block uint64, ts uint64) Tx {
 	}
 }
 
-// TestProcessorLifecycle runs take -> accrue -> repay -> claim end to end and
-// checks the invariants after every batch, plus exact account balances.
 func TestProcessorLifecycle(t *testing.T) {
 	f := newFixture(t)
 
@@ -323,8 +321,6 @@ func TestProcessorLifecycle(t *testing.T) {
 	}
 }
 
-// A transaction is atomic: a failing event rolls back the state changes of
-// the earlier events of the same transaction and books nothing.
 func TestProcessTxAtomicity(t *testing.T) {
 	f := newFixture(t)
 	f.doTake(t, takeTx(1, baseTime))
@@ -377,7 +373,6 @@ func reflectDeepTrial(a, b ledger.TrialBalance) bool {
 	return true
 }
 
-// Replaying the same transaction is rejected by the store-level guard.
 func TestProcessTxDuplicate(t *testing.T) {
 	f := newFixture(t)
 	tx := takeTx(1, baseTime)
@@ -390,8 +385,6 @@ func TestProcessTxDuplicate(t *testing.T) {
 	assertInvariants(t, f)
 }
 
-// A zero-dt accrual (0 wei deltas) books nothing at all: no ledger error, no
-// journal growth — the entries are filtered before PostBatch.
 func TestAccrueZeroDeltasSkipped(t *testing.T) {
 	f := newFixture(t)
 	f.doTake(t, takeTx(1, baseTime))
@@ -407,7 +400,6 @@ func TestAccrueZeroDeltasSkipped(t *testing.T) {
 	}
 }
 
-// Validation of the mandatory context happens before anything is touched.
 func TestProcessTxContextValidation(t *testing.T) {
 	f := newFixture(t)
 
@@ -448,7 +440,6 @@ func TestProcessTxContextValidation(t *testing.T) {
 	}
 }
 
-// Collateral and bond movements are mirror/treasury pairs.
 func TestCollateralAndBondMoves(t *testing.T) {
 	f := newFixture(t)
 	f.doTake(t, takeTx(1, baseTime))
@@ -477,7 +468,6 @@ func TestCollateralAndBondMoves(t *testing.T) {
 	}
 }
 
-// fakeIndices is a deterministic IndicesProvider for valuation tests.
 type fakeIndices struct {
 	collateral *big.Int
 	debt       *big.Int
@@ -488,8 +478,6 @@ func (f fakeIndices) Indices(context.Context, string, Loan, Position, time.Time)
 	return f.collateral, f.debt, f.err
 }
 
-// BalancesAt replays _accrueLegsView virtually up to the requested timestamp
-// without mutating the engine.
 func TestBalancesAtVirtualAccrual(t *testing.T) {
 	f := newFixture(t)
 	f.doTake(t, takeTx(1, baseTime))
@@ -573,9 +561,6 @@ func TestBalancesAtVirtualAccrual(t *testing.T) {
 	}
 }
 
-// Reorg: reverse the entries of the reorged blocks, restore the pods and
-// replay the canonical chain with the very same transaction — the released
-// idempotency keys make that possible.
 func TestReorgRollbackAndReplay(t *testing.T) {
 	f := newFixture(t)
 	f.doTake(t, takeTx(1, baseTime))

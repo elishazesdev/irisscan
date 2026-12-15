@@ -3,6 +3,9 @@
   {{/* data-flash: app.js keeps the pulse only on values that really changed. */}}
   <span class="live-dot" data-live hidden title="stream"></span>
   <span class="text-neutral-400">HEAD: <span class="tabular text-white{{if .Rail.Live}} flash{{end}}" data-flash="head">{{.Rail.Head}}</span></span>
-  <span class="text-neutral-400">IDLE: <span class="tabular{{if .Rail.Live}} flash{{end}}" data-flash="idle">{{.Rail.Idle}}</span> BLK SINCE LAST EVENT <span class="text-neutral-400">{{.Rail.IdleBar}}</span></span>
+  {{/* The block of the last indexed event is printed next to the gap so the
+       strip reconciles with the EVENTS INDEXED card at a glance — the old
+       ASCII bar saturated at its window and read as a placeholder. */}}
+  <span class="text-neutral-400">IDLE: <span class="tabular{{if .Rail.Live}} flash{{end}}" data-flash="idle">{{thousands .Rail.Idle}}</span> BLK SINCE LAST EVENT · <span class="tabular" title="block of the last indexed event">#{{.Rail.LastEvent}}</span></span>
 </div>
 {{end}}

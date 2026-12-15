@@ -25,13 +25,6 @@ func assertMarkLines(t *testing.T, entry ledger.Entry, debit, credit ledger.Acco
 	}
 }
 
-// The full lifecycle of a mark: book it, replay it, revalue it twice, undo it.
-//
-// Invariants covered:
-//   - NAV is not distorted by the booked mark (memo accounts);
-//   - VerifyAccountingEquation passes after every step;
-//   - marks never accumulate: the pair always holds exactly the current value;
-//   - a zero valuation reverses the old mark and books nothing new.
 func TestRevalueLifecycle(t *testing.T) {
 	pricer := testPricer()
 	engine, v := newFixture(t, pricer)
@@ -183,8 +176,6 @@ func TestRevalueLifecycle(t *testing.T) {
 	}
 }
 
-// A pricer failure in the middle of a revaluation must leave the engine and
-// its previous mark exactly as they were.
 func TestRevaluePriserFailureKeepsMark(t *testing.T) {
 	pricer := testPricer()
 	engine, v := newFixture(t, pricer)
@@ -227,9 +218,6 @@ func TestRevaluePriserFailureKeepsMark(t *testing.T) {
 	assertWad(t, "booked mark survived", rep.Booked, WadPrice(100))
 }
 
-// If validation fails inside PostBatch (here: a mark account missing from the
-// chart), the batch rolls back including the reversal — the balance never
-// stays without its mark.
 func TestRevalueBatchRollbackKeepsMark(t *testing.T) {
 	engine, v := newFixture(t, testPricer())
 	ctx := context.Background()
@@ -307,8 +295,6 @@ func TestRevalueConfigValidation(t *testing.T) {
 	})
 }
 
-// Two independent runs over the same state, prices and block timestamp must
-// produce identical journals: deterministic keys, timestamps and descriptions.
 func TestRevalueDeterministicAcrossRuns(t *testing.T) {
 	firstEngine, firstVal := newFixture(t, testPricer())
 	secondEngine, secondVal := newFixture(t, testPricer())

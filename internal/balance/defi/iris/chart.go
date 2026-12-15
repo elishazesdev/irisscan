@@ -37,11 +37,6 @@ const (
 	// AccFeeRecipientPayable is what the protocol OWES its fee recipient: the
 	// fee half of every _settleLegs split, accrued but not claimed. It is a
 	// LIABILITY, not income — the money is still in the pool (Claim = 0).
-	//
-	// V6.1: SetFeeRecipient (block 26354444) set 0x6811c446…28c49 while
-	// SetOwner (block 26354479) is 0x75e7b524…a638c — DIFFERENT addresses, so
-	// the recipient is not the protocol owner and its share is a payable.
-	// Had they matched, the share would be equity income on 3100_Iris_Fees.
 	AccFeeRecipientPayable ledger.AccountCode = "2150_Iris_Fee_Recipient_Payable"
 	AccBondPool            ledger.AccountCode = "2200_Iris_Bond_Pool"         // == Σ pos.bond
 	AccVenueDebt           ledger.AccountCode = "2300_Iris_Venue_Debt"        // == Σ pos.debt
@@ -63,24 +58,24 @@ const (
 // Indices, lastUpdate, venueId and data are not monetary.
 func Chart() ledger.Chart {
 	return ledger.Chart{
-		{Code: AccTreasury, Name: "Казначейство Iris-модуля", Type: ledger.TypeAsset, AllowNegative: true},
-		{Code: AccCollateralAtVenue, Name: "Залог в venue через Pod'ы", Type: ledger.TypeAsset},
-		{Code: AccSurplusAtVenue, Name: "Избыток залога (surplus) в venue", Type: ledger.TypeAsset},
-		{Code: AccFixedLegReceivable, Name: "Начисленный fixed leg к получению", Type: ledger.TypeAsset, AllowNegative: true},
+		{Code: AccTreasury, Name: "Iris module treasury", Type: ledger.TypeAsset, AllowNegative: true},
+		{Code: AccCollateralAtVenue, Name: "Venue pods collateral", Type: ledger.TypeAsset},
+		{Code: AccSurplusAtVenue, Name: "Surplus in venue", Type: ledger.TypeAsset},
+		{Code: AccFixedLegReceivable, Name: "Accrued fixed leg to receive", Type: ledger.TypeAsset, AllowNegative: true},
 
-		{Code: AccDueToBorrowers, Name: "Обязательства перед заёмщиками (залог)", Type: ledger.TypeLiability},
-		{Code: AccDueToSolvers, Name: "Обязательства перед solver'ами (surplus)", Type: ledger.TypeLiability},
-		{Code: AccClaimablePool, Name: "Пул claimable", Type: ledger.TypeLiability},
-		{Code: AccFeeRecipientPayable, Name: "Комиссия получателю (начислено, не востребовано)", Type: ledger.TypeLiability},
-		{Code: AccBondPool, Name: "Пул бондов", Type: ledger.TypeLiability},
-		{Code: AccVenueDebt, Name: "Долг venue (principal)", Type: ledger.TypeLiability},
-		{Code: AccFloatingLeg, Name: "Начисленный floating leg", Type: ledger.TypeLiability},
-		{Code: AccFixedLegPayable, Name: "Начисленный fixed leg к уплате", Type: ledger.TypeLiability},
+		{Code: AccDueToBorrowers, Name: "Debt to borrowers (collateral)", Type: ledger.TypeLiability},
+		{Code: AccDueToSolvers, Name: "Obligations to solvers (surplus)", Type: ledger.TypeLiability},
+		{Code: AccClaimablePool, Name: "Pool claimable", Type: ledger.TypeLiability},
+		{Code: AccFeeRecipientPayable, Name: "Commission to the recipient (accrued, not claimed)", Type: ledger.TypeLiability},
+		{Code: AccBondPool, Name: "Bond pool", Type: ledger.TypeLiability},
+		{Code: AccVenueDebt, Name: "Debt venue (principal)", Type: ledger.TypeLiability},
+		{Code: AccFloatingLeg, Name: "Accrued floating leg", Type: ledger.TypeLiability},
+		{Code: AccFixedLegPayable, Name: "accrued fixed leg payable", Type: ledger.TypeLiability},
 
-		{Code: AccFees, Name: "Комиссии протокола", Type: ledger.TypeEquity, AllowNegative: true},
-		{Code: AccBadDebt, Name: "Признанный недобор venue (bad debt)", Type: ledger.TypeEquity, AllowNegative: true},
-		{Code: AccDonation, Name: "Пожертвования и невостребованные остатки", Type: ledger.TypeEquity, AllowNegative: true},
-		{Code: AccVenueInterest, Name: "Расход по floating leg venue", Type: ledger.TypeEquity, AllowNegative: true},
-		{Code: AccSettlement, Name: "Расчёты с venue (результат ребаса/эвакуации)", Type: ledger.TypeEquity, AllowNegative: true},
+		{Code: AccFees, Name: "Protocol Commission", Type: ledger.TypeEquity, AllowNegative: true},
+		{Code: AccBadDebt, Name: "Recognized shortfall venue (bad debt)", Type: ledger.TypeEquity, AllowNegative: true},
+		{Code: AccDonation, Name: "Donations and unclaimed balances", Type: ledger.TypeEquity, AllowNegative: true},
+		{Code: AccVenueInterest, Name: "Expenditure for floating leg venue", Type: ledger.TypeEquity, AllowNegative: true},
+		{Code: AccSettlement, Name: "Settlements with venue", Type: ledger.TypeEquity, AllowNegative: true},
 	}
 }

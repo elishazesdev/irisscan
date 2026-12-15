@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// TestExposureOf pins the four-way split of exposure_state. The two pods the
-// specification names are asserted with their real balances.
 func TestExposureOf(t *testing.T) {
 	cases := []struct {
 		name                string
@@ -37,9 +35,6 @@ func TestExposureOf(t *testing.T) {
 	}
 }
 
-// TestExposureNeverDebtOutstandingWithoutDebt is the rule the specification
-// calls out: debt = 0 must never be reported as debt_outstanding, whatever
-// pods.status says.
 func TestExposureNeverDebtOutstandingWithoutDebt(t *testing.T) {
 	for _, c := range []struct{ debt, bond, surplus string }{
 		{"0", "0", "0"},
@@ -54,7 +49,6 @@ func TestExposureNeverDebtOutstandingWithoutDebt(t *testing.T) {
 	}
 }
 
-// TestOverdueDebt: only debt>0 past the deadline feeds the risk metrics.
 func TestOverdueDebt(t *testing.T) {
 	const liquidatableAt = 1_795_004_460
 
@@ -72,8 +66,6 @@ func TestOverdueDebt(t *testing.T) {
 	}
 }
 
-// amounts builds a PodAmounts from the six balances (tokens left empty — the
-// guard does not read them).
 func amounts(collateral, debt, bond, bondReq, fixedLeg, surplus string) PodAmounts {
 	return PodAmounts{
 		Collateral: collateral, Debt: debt, Bond: bond,
@@ -81,8 +73,6 @@ func amounts(collateral, debt, bond, bondReq, fixedLeg, surplus string) PodAmoun
 	}
 }
 
-// TestCandidateGuard pins the ≠0 flags of the named pods and the display
-// order the CANDIDATE block prints.
 func TestCandidateGuard(t *testing.T) {
 	flags := func(members []GuardMember) map[string]bool {
 		out := map[string]bool{}
@@ -139,8 +129,6 @@ func TestCandidateGuard(t *testing.T) {
 	}
 }
 
-// TestPendingWithdrawal: a debt-free pod lists what can be taken out; a pod
-// with venue debt lists nothing.
 func TestPendingWithdrawal(t *testing.T) {
 	// 0xa384: collateral + surplus (collateral token) and the bond (debt token).
 	got := PendingWithdrawal(PodAmounts{
@@ -185,8 +173,6 @@ func TestPendingWithdrawal(t *testing.T) {
 	}
 }
 
-// TestBondHFNullIsNotACandidate: an unknown health factor is not a reason —
-// "no data" must never be read as "risky".
 func TestBondHFNullIsNotACandidate(t *testing.T) {
 	in := HealthInput{
 		BondHealthFactor: nil, // NULL

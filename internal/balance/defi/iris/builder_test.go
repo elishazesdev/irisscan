@@ -8,11 +8,6 @@ import (
 	"github.com/elishazesdev/irisscan/internal/balance/ledger"
 )
 
-// TestBuilderResidualAbsorbsImbalance pins the direction of the residual line.
-// imbalance() is debit − credit: when the debits are ahead the residual has to
-// be a CREDIT on the residual account. The direction was inverted once, which
-// doubled the gap instead of closing it and made the ledger reject the batch
-// ("disbalance ... debit X != credit Y" with Y = X − 2·gap).
 func TestBuilderResidualAbsorbsImbalance(t *testing.T) {
 	b := &builder{
 		tx: Tx{ChainID: testChainID, BlockNumber: 9, BlockTimestamp: baseTime, TxHash: "0xtest"},
@@ -42,7 +37,6 @@ func TestBuilderResidualAbsorbsImbalance(t *testing.T) {
 	}
 }
 
-// TestBuilderResidualDebitWhenCreditsAhead is the mirrored case.
 func TestBuilderResidualDebitWhenCreditsAhead(t *testing.T) {
 	b := &builder{
 		tx: Tx{ChainID: testChainID, BlockNumber: 9, BlockTimestamp: baseTime, TxHash: "0xtest"},
@@ -71,7 +65,6 @@ func TestBuilderResidualDebitWhenCreditsAhead(t *testing.T) {
 	}
 }
 
-// findLine returns the first line booked on acc (nil when absent).
 func findLine(e ledger.Entry, acc ledger.AccountCode) *ledger.Line {
 	for i := range e.Lines {
 		if e.Lines[i].Account == acc {
@@ -81,12 +74,6 @@ func findLine(e ledger.Entry, acc ledger.AccountCode) *ledger.Line {
 	return nil
 }
 
-// TestRebaseConsumesClaimable: the contract emits the Claimable of a bond
-// write-off BEFORE the Rebase event (Iris.sol:879 calls _claimable, 889 emits
-// Rebase), so by the time the handler runs the claim is already staged as
-// pending — it must be consumed there, or the transaction ends with an
-// unconsumed claimable and the whole batch is rejected. The reverse order must
-// keep working too: it is what the booked list exists for.
 func TestRebaseConsumesClaimable(t *testing.T) {
 	build := func(claimFirst bool) Tx {
 		claim := Event{
@@ -146,12 +133,6 @@ func TestRebaseConsumesClaimable(t *testing.T) {
 	}
 }
 
-// TestProcessTxCloseWithoutClaimableFails: _settleLegs emits a Claimable for
-// every non-zero split it makes (Iris.sol:961-967), so a close transaction
-// without them means those logs never reached the replay — the usual cause is
-// position_events written before Claim/Claimable were stored. The processor
-// must refuse the close instead of absorbing the solver/fee split into
-// Donation, and it must book nothing while doing so.
 func TestProcessTxCloseWithoutClaimableFails(t *testing.T) {
 	f := newFixture(t)
 	f.doTake(t, takeTx(1, baseTime))

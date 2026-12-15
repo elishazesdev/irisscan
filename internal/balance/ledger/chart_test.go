@@ -50,8 +50,6 @@ func TestNewRejectsInvalidChart(t *testing.T) {
 	}
 }
 
-// New must copy the chart, so a caller mutating its slice afterwards cannot
-// corrupt the engine.
 func TestNewCopiesChart(t *testing.T) {
 	chart := validChart()
 	e, err := New(chart)

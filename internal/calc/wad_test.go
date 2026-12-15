@@ -10,10 +10,6 @@ import (
 	"testing"
 )
 
-// TestWadToPercent_Valid checks well-known conversions with hand-computed
-// expectations. Since WadToPercent rounds exactly once (Rat -> float64) and
-// Go rounds float constants to the nearest float64 as well, exact equality
-// (==) is expected here; no epsilon is needed.
 func TestWadToPercent_Valid(t *testing.T) {
 	tests := []struct {
 		name string
@@ -61,8 +57,6 @@ func TestWadToPercent_Valid(t *testing.T) {
 	}
 }
 
-// TestWadToPercent_Invalid ensures malformed input yields an error and a
-// zero value (never a silently "valid" 0%).
 func TestWadToPercent_Invalid(t *testing.T) {
 	tests := []struct {
 		name string
@@ -102,9 +96,6 @@ func TestWadToPercent_Invalid(t *testing.T) {
 	}
 }
 
-// TestWadToPercent_Uint256Max verifies that the largest uint256 (a realistic
-// upper bound for on-chain values) converts without precision loss in the
-// parsing step.
 func TestWadToPercent_Uint256Max(t *testing.T) {
 	max := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 256), big.NewInt(1))
 	in := max.String()
@@ -129,8 +120,6 @@ func TestWadToPercent_Uint256Max(t *testing.T) {
 	}
 }
 
-// TestWadToPercent_Int256Min checks the most negative int256 (signed WAD
-// values are common for PnL, funding rates, etc.).
 func TestWadToPercent_Int256Min(t *testing.T) {
 	min := new(big.Int).Neg(new(big.Int).Lsh(big.NewInt(1), 255))
 	in := min.String()
@@ -151,8 +140,6 @@ func TestWadToPercent_Int256Min(t *testing.T) {
 	}
 }
 
-// TestWadToPercent_Overflow checks that values whose percentage does not fit
-// into float64 produce an error instead of returning ±Inf.
 func TestWadToPercent_Overflow(t *testing.T) {
 	// 1 followed by 400 zeros: ~1e400 / 1e16 = 1e384 > math.MaxFloat64 (~1.8e308).
 	huge := "1" + strings.Repeat("0", 400)
@@ -169,9 +156,6 @@ func TestWadToPercent_Overflow(t *testing.T) {
 	}
 }
 
-// TestWadToPercent_RandomAgainstOracle compares the implementation with the
-// strconv-based oracle on many random integers of different sizes and signs.
-// A fixed seed keeps the test deterministic.
 func TestWadToPercent_RandomAgainstOracle(t *testing.T) {
 	rng := rand.New(rand.NewSource(42))
 
@@ -198,8 +182,6 @@ func TestWadToPercent_RandomAgainstOracle(t *testing.T) {
 	}
 }
 
-// TestWadToPercent_Monotonic checks a basic property: converting a larger WAD
-// value never yields a smaller percentage.
 func TestWadToPercent_Monotonic(t *testing.T) {
 	values := []string{
 		"-1000000000000000000", "-1", "0", "1",
@@ -220,8 +202,6 @@ func TestWadToPercent_Monotonic(t *testing.T) {
 	}
 }
 
-// TestWadToPercent_DoesNotMutateDivisor guards the shared package-level
-// divisor: callers must never be able to change it by side effect.
 func TestWadToPercent_DoesNotMutateDivisor(t *testing.T) {
 	for i := 0; i < 100; i++ {
 		_, _ = WadToPercent("1000000000000000000")
@@ -233,8 +213,6 @@ func TestWadToPercent_DoesNotMutateDivisor(t *testing.T) {
 	}
 }
 
-// TestWadToPercent_Concurrent exercises the shared divisor from many
-// goroutines. Run with `go test -race` to detect data races.
 func TestWadToPercent_Concurrent(t *testing.T) {
 	const goroutines = 32
 	const iterations = 500
@@ -263,12 +241,6 @@ func TestWadToPercent_Concurrent(t *testing.T) {
 	}
 }
 
-// FuzzWadToPercent checks invariants on arbitrary strings:
-//  1. it never panics;
-//  2. on success, the result equals the strconv-based oracle;
-//  3. on error, the returned value is 0.
-//
-// Run with: go test -fuzz=FuzzWadToPercent -fuzztime=30s
 func FuzzWadToPercent(f *testing.F) {
 	seeds := []string{
 		"0", "1", "-1", "1000000000000000000", "-1000000000000000000",
@@ -301,7 +273,6 @@ func FuzzWadToPercent(f *testing.F) {
 	})
 }
 
-// BenchmarkWadToPercent measures the cost of a typical conversion.
 func BenchmarkWadToPercent(b *testing.B) {
 	const in = "123456789012345678901234567890"
 	b.ReportAllocs()

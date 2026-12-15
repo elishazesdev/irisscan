@@ -9,9 +9,6 @@ import (
 	"github.com/elishazesdev/irisscan/internal/buildinfo"
 )
 
-// TestStatusCarriesBuildStamp: /v1/status must expose version/git_sha/built_at
-// so a JSON capture is attributable to a build. The values have to be the very
-// ones the page footer prints (buildinfo.Line).
 func TestStatusCarriesBuildStamp(t *testing.T) {
 	srv := newTestServer(&mockStore{}, nil, Config{})
 

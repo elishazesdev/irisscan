@@ -5,9 +5,6 @@ import (
 	"testing"
 )
 
-// TestStampNeverEmpty is the contract the screenshot rule rests on: a missing
-// -ldflags value must degrade to a visible literal, never to an empty string
-// that would render as a blank footer.
 func TestStampNeverEmpty(t *testing.T) {
 	ver, sha, at := Stamp()
 	for name, v := range map[string]string{"version": ver, "git_sha": sha, "built_at": at} {
@@ -20,8 +17,6 @@ func TestStampNeverEmpty(t *testing.T) {
 	}
 }
 
-// TestLineIsStable pins the exact rendering shared by the footer and
-// /v1/status, so the two can never drift apart.
 func TestLineIsStable(t *testing.T) {
 	ver, sha, at := Stamp()
 	want := ver + " · " + sha + " · built " + at

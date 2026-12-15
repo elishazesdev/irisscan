@@ -39,8 +39,6 @@ func fxRisk() VenueRisk {
 	}
 }
 
-// TestVenueHFReproducesPassport: HF = collateral*price/1e36*lltv/1e18*1e18/debt
-// must equal the SDK's venue.healthFactor exactly (§1.3, exact inputs).
 func TestVenueHFReproducesPassport(t *testing.T) {
 	got := VenueHF(fxRisk())
 	if got == nil {
@@ -57,8 +55,6 @@ func TestVenueHFReproducesPassport(t *testing.T) {
 	}
 }
 
-// TestVenueLiquidationPriceReproducesPassport: P = debt*1e36/(coll*lltv/1e18),
-// rounded up, must equal the SDK's venue.liquidationPrice exactly.
 func TestVenueLiquidationPriceReproducesPassport(t *testing.T) {
 	got := VenueLiquidationPrice(fxRisk())
 	if got == nil {
@@ -69,8 +65,6 @@ func TestVenueLiquidationPriceReproducesPassport(t *testing.T) {
 	}
 }
 
-// TestVenueHealthyMatchesHF: isHealthy is the boolean form of the same ratio —
-// healthy iff hf >= 1e18.
 func TestVenueHealthyMatchesHF(t *testing.T) {
 	r := fxRisk()
 	ok := VenueHealthy(r)
@@ -87,8 +81,6 @@ func TestVenueHealthyMatchesHF(t *testing.T) {
 	}
 }
 
-// TestVenueDerivativesAreNilWithoutInputs: "not sampled" must never become 0 —
-// a zero here would be indistinguishable from a real measurement.
 func TestVenueDerivativesAreNilWithoutInputs(t *testing.T) {
 	cases := []struct {
 		name string
@@ -112,15 +104,6 @@ func TestVenueDerivativesAreNilWithoutInputs(t *testing.T) {
 	}
 }
 
-// TestIrisRequiredCollateralMatchesIrisSol ports Iris.sol:625-632 with hand
-// numbers:
-//
-//	t = (maturity + overduePeriod) - now = 1000 + 100 - 500 = 600
-//	overdueWindow = min(t, overduePeriod) = 100
-//	num   = 600 * 1000(BP) * 1e14 + 100 * 0(BP) * 1e14 = 6e19
-//	residual = 31536000000 * 6e19 / (31536000 * 1e18) = 60000
-//	exposure = max(0 + 60000, max(0, 0 - 0)) = 60000
-//	required = 31536000000 + 60000
 func TestIrisRequiredCollateralMatchesIrisSol(t *testing.T) {
 	r := IrisRisk{
 		Debt:          bi("31536000000"),
@@ -147,9 +130,6 @@ func TestIrisRequiredCollateralMatchesIrisSol(t *testing.T) {
 	}
 }
 
-// TestIrisRequiredCollateralUsesTheLargerExposure: the contract takes
-// max(fixedLeg + residual, floatingLeg - bond) — the two are never summed
-// (Iris.sol:632).
 func TestIrisRequiredCollateralUsesTheLargerExposure(t *testing.T) {
 	r := IrisRisk{
 		Debt:          bi("31536000000"),
@@ -172,8 +152,6 @@ func TestIrisRequiredCollateralUsesTheLargerExposure(t *testing.T) {
 	}
 }
 
-// TestIrisHFIsNilWithoutExposure: required == 0 means nothing is at risk —
-// the contract's require holds trivially and x/0 is not a number.
 func TestIrisHFIsNilWithoutExposure(t *testing.T) {
 	r := IrisRisk{
 		Debt: big.NewInt(0), FixedLeg: big.NewInt(0), FloatingLeg: big.NewInt(0),

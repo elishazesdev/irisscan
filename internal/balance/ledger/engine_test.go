@@ -103,8 +103,6 @@ func TestPostRejectsBadLines(t *testing.T) {
 	}
 }
 
-// Debit == Credit must hold for every asset on its own: 100 WETH in and 100
-// USDC out is not a balanced entry.
 func TestPostRequiresBalancePerAsset(t *testing.T) {
 	e := newTestEngine(t)
 
@@ -117,7 +115,6 @@ func TestPostRequiresBalancePerAsset(t *testing.T) {
 	}
 }
 
-// A single entry may touch several assets as long as each asset balances.
 func TestPostMultiCommoditySingleEntry(t *testing.T) {
 	e := newTestEngine(t)
 
@@ -173,8 +170,6 @@ func TestPostRejectsNegativeBalance(t *testing.T) {
 	}
 }
 
-// Accounts flagged AllowNegative (expense/loss/contra accounts) may go below
-// zero: this is how debit-side equity postings work.
 func TestPostAllowsNegativeWhenFlagged(t *testing.T) {
 	e, err := New(Chart{
 		{Code: "cash", Type: TypeAsset},
@@ -215,7 +210,6 @@ func TestPostDuplicateIdempotencyKey(t *testing.T) {
 	}
 }
 
-// The stored entry must not share memory with the caller's input.
 func TestPostDeepCopiesInput(t *testing.T) {
 	e := newTestEngine(t)
 
@@ -236,7 +230,6 @@ func TestPostDeepCopiesInput(t *testing.T) {
 	}
 }
 
-// Getters must never hand out pointers into engine state.
 func TestGettersReturnCopies(t *testing.T) {
 	e := newTestEngine(t)
 	mustPost(t, e, entry("evt:1", "deposit",

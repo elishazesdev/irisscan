@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/elishazesdev/irisscan"
-	"github.com/elishazesdev/irisscan/internal/buildinfo"
 	"github.com/elishazesdev/irisscan/internal/calc"
 	"github.com/elishazesdev/irisscan/internal/config"
 
@@ -79,10 +78,14 @@ type Page struct {
 // SSE-rendered rail frames set it to true, which is what enables the .flash
 // class on the values that moved (see layout/rail + static/js/app.js).
 type Rail struct {
-	Live    bool
-	Head    string // cursor head block, grouped: "26,514,483"
-	Idle    int64  // blocks since the last indexed event (cursor − last_event)
-	IdleBar string // 20-cell idle bar over the 5000-block window
+	Live bool
+	Head string // cursor head block, grouped: "26,514,483"
+	Idle int64  // blocks since the last indexed event (cursor − last_event)
+	// LastEvent is the block of the last indexed event itself, grouped — the
+	// same number the EVENTS INDEXED card prints, so the strip and the card
+	// always reconcile. It replaced a 20-cell ASCII bar that saturated at its
+	// 5000-block window and rendered as a permanent run of "#".
+	LastEvent string
 }
 
 // Cards is the metric-card row: positions (capacity bar from the
@@ -446,10 +449,7 @@ func templateFuncs(cfg Config) template.FuncMap {
 		"numStr":      numStr,
 		"tickBar":     tickBar,
 		"hfBar":       hfBar,
-		"idleBar":     idleBar,
-		// buildStamp is the same string /v1/status reports: a screenshot without
-		// it cannot be attributed to a build and is not admissible evidence.
-		"buildStamp": func() string { return buildinfo.Line() },
+
 		// amount / amountWithTicker / amountAbbrev are the ONLY amount entry
 		// points a template may use; all three delegate to formatAmount, which
 		// is the single place a raw integer is divided by 10^decimals. The name
@@ -774,22 +774,6 @@ func hfBar(hf *float64) string {
 	}
 	n := int(v / 2 * cells)
 	return strings.Repeat("#", n) + strings.Repeat("-", cells-n)
-}
-
-// idleBar renders the idle block gap as a 20-cell bar over a 5000-block
-// display window: the value is clamped to [0, 5000] and scaled linearly, so a
-// gap of 5000 blocks or more fills all twenty cells. The window is a display
-// choice (documented), not a data bound.
-func idleBar(idle int64) string {
-	const cells, window = 20, int64(5000)
-	if idle < 0 {
-		idle = 0
-	}
-	if idle > window {
-		idle = window
-	}
-	n := int(idle * cells / window)
-	return strings.Repeat("#", n) + strings.Repeat(".", cells-n)
 }
 
 // formatHF renders a health factor with three decimals (the candidate

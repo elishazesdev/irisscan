@@ -12,11 +12,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// csp is the Content-Security-Policy of every response. Everything the pages
-// load is same-origin (views/ templates, /static assets, the /v1/stream SSE
-// endpoint), so scripts stay strictly first-party. Styles get 'unsafe-inline'
-// because htmx writes style attributes at runtime; there is no inline <script>
-// anywhere in views/ or static/ (checked), so script-src needs no relaxation.
 const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
 	"img-src 'self' data:; font-src 'self' data:; connect-src 'self'; " +
 	"object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
